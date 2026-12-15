@@ -682,7 +682,8 @@ textarea {
 }
 
 .jar-dialog--wide {
-  width: min(95%, 64rem);
+  width: min(96%, 64rem);
+  max-height: min(92dvh, 56rem);
 }
 
 .jar-dialog--drawer {
@@ -1324,16 +1325,33 @@ textarea {
   color: var(--color-ink-2);
 }
 
-/* ── Wrapped Theater (Jan–Dec Spotify-Wrapped Recap) ────────────────────── */
+/* ── Wrapped Theater (Chronological Recap & YouTube-Style Timeline) ─────── */
+.jar-dialog__body:has(> .wrapped) {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+}
+
 .wrapped {
   display: grid;
-  gap: var(--space-md);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .wrapped__progress {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2xs);
+  padding: var(--space-sm) var(--space-md) 0;
+}
+
+.wrapped__stage {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-sm) var(--space-md);
 }
 
 .wrapped__pip {
@@ -1365,10 +1383,24 @@ textarea {
 .wrapped-card {
   display: grid;
   gap: var(--space-md);
-  padding: var(--space-lg);
+  padding: var(--space-md);
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-md);
   background: var(--color-paper-2);
+}
+
+@media (min-width: 40rem) {
+  .wrapped__progress {
+    padding: var(--space-md) var(--space-lg) 0;
+  }
+
+  .wrapped__stage {
+    padding: var(--space-md) var(--space-lg);
+  }
+
+  .wrapped-card {
+    padding: var(--space-lg);
+  }
 }
 
 .wrapped-card__tag {
@@ -1387,10 +1419,16 @@ textarea {
   font-family: var(--font-display);
   font-style: normal;
   font-weight: 700;
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   line-height: 1.12;
   color: var(--color-ink);
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 40rem) {
+  .wrapped-card__headline {
+    font-size: var(--text-2xl);
+  }
 }
 
 .wrapped-card__prose {
@@ -1643,12 +1681,226 @@ textarea {
   gap: var(--space-sm);
 }
 
+.wrapped__dock {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+}
+
+.wrapped-timeline {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  min-height: 28px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+@media (pointer: coarse) {
+  .wrapped-timeline {
+    min-height: 44px;
+  }
+}
+
+.wrapped-timeline:has(.wrapped-timeline__input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.wrapped-timeline__segments {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 5px;
+  pointer-events: none;
+  transition: height var(--dur-micro) var(--ease-out);
+}
+
+.wrapped-timeline:hover .wrapped-timeline__segments,
+.wrapped-timeline:has(.wrapped-timeline__input:focus-visible) .wrapped-timeline__segments,
+.wrapped-timeline.is-scrubbing .wrapped-timeline__segments {
+  height: 7px;
+}
+
+.wrapped-timeline__segment {
+  position: relative;
+  height: 100%;
+  min-width: 6px;
+  flex-shrink: 1;
+  flex-basis: 0%;
+}
+
+.wrapped-timeline__segment.is-done {
+  --seg-progress: 1;
+}
+
+.wrapped-timeline__segment.is-upcoming {
+  --seg-progress: 0;
+}
+
+.wrapped-timeline__track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-timeline-track);
+  overflow: hidden;
+}
+
+.wrapped-timeline__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-timeline-red);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.wrapped-timeline__segment.is-done .wrapped-timeline__fill {
+  transform: scaleX(1);
+}
+
+.wrapped-timeline__segment.is-upcoming .wrapped-timeline__fill {
+  transform: scaleX(0);
+}
+
+.wrapped-timeline__segment.is-current .wrapped-timeline__fill {
+  transform: scaleX(var(--seg-progress, 0));
+}
+
+.wrapped-timeline__dot-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--seg-progress, 0) * 100%));
+  will-change: transform;
+}
+
+.wrapped-timeline__dot {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-timeline-red);
+  box-shadow: 0 0 0 2px var(--color-paper);
+  transform: translate(-50%, -50%) scale(0.85);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.wrapped-timeline.is-playing .wrapped-timeline__dot,
+.wrapped-timeline:hover .wrapped-timeline__dot,
+.wrapped-timeline:has(.wrapped-timeline__input:focus-visible) .wrapped-timeline__dot,
+.wrapped-timeline.is-scrubbing .wrapped-timeline__dot {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.wrapped-timeline__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wrapped-timeline__tooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 2px var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: var(--z-tooltip);
+  box-shadow: 0 4px 12px var(--color-shadow);
+}
+
+.wrapped-timeline__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-sm);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.wrapped-timeline__now {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-2);
+  font-weight: 500;
+  min-width: 0;
+}
+
+.wrapped-timeline__live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-timeline-track);
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.wrapped-timeline__live-dot.is-playing {
+  background: var(--color-timeline-red);
+}
+
+.wrapped-timeline__state {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.wrapped-timeline__total {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
 .wrapped__controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
+}
+
+@media (max-width: 26rem) {
+  .jar-dialog__head:has(~ .jar-dialog__body > .wrapped) {
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .jar-dialog__head:has(~ .jar-dialog__body > .wrapped) .jar-dialog__title {
+    font-size: var(--text-lg);
+  }
+
+  .wrapped__controls .btn--compact {
+    padding-inline: var(--space-xs);
+    gap: var(--space-2xs);
+    font-size: var(--text-xs);
+  }
+}
+
+@media (min-width: 40rem) {
+  .wrapped__dock {
+    padding: var(--space-sm) var(--space-lg) var(--space-md);
+  }
+
+  .wrapped__controls {
+    gap: var(--space-sm);
+  }
 }
 
 /* ── Settings Dialog ────────────────────────────────────────────────────── */

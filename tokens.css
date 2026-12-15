@@ -34,6 +34,10 @@
   --color-gold-border: oklch(64%   0.145 78);
   --color-gold-ink:    oklch(38%   0.120 72);
 
+  /* YouTube-inspired timeline progress indicator */
+  --color-timeline-red:   oklch(57%   0.238 27);
+  --color-timeline-track: oklch(84%   0.012 var(--anchor-hue));
+
   /* Stage backdrop veil for text readability over 3D seasonal canvas */
   --color-scrim:      oklch(18% 0.012 var(--anchor-hue) / 0.45);
   --color-shadow:     oklch(20% 0.012 var(--anchor-hue) / 0.08);
@@ -123,6 +127,9 @@
   --color-gold-border: oklch(72%   0.140 82);
   --color-gold-ink:    oklch(84%   0.130 84);
 
+  --color-timeline-red:   oklch(63%   0.245 27);
+  --color-timeline-track: oklch(30%   0.014 var(--anchor-hue));
+
   --color-scrim:      oklch(8% 0.010 var(--anchor-hue) / 0.62);
   --color-shadow:     oklch(6% 0.010 var(--anchor-hue) / 0.42);
   --color-shadow-hair:oklch(90% 0.010 var(--anchor-hue) / 0.09);
@@ -132,10 +139,12 @@
   :root {
     --color-rule:  oklch(58% 0.016 var(--anchor-hue));
     --color-muted: oklch(34% 0.014 var(--anchor-hue));
+    --color-timeline-track: oklch(68% 0.014 var(--anchor-hue));
   }
   :root[data-surface="dark"] {
     --color-rule:  oklch(48% 0.016 var(--anchor-hue));
     --color-muted: oklch(82% 0.012 var(--anchor-hue));
+    --color-timeline-track: oklch(44% 0.016 var(--anchor-hue));
   }
 }
 
@@ -156,5 +165,7 @@
     --color-gold-bg: Canvas;
     --color-gold-border: Highlight;
     --color-gold-ink: Highlight;
+    --color-timeline-red: Highlight;
+    --color-timeline-track: GrayText;
   }
 }

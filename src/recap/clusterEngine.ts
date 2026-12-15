@@ -423,8 +423,8 @@ function buildVerdictAndCongrats(
 
   const themeLine = topCluster
     ? secondCluster
-      ? `Your entries gravitated toward "${topCluster.label}" (${topCluster.count} items) alongside "${secondCluster.label}" (${secondCluster.count}).`
-      : `Your clearest thread was "${topCluster.label}" (${topCluster.count} items).`
+      ? `Your entries gravitated toward "${topCluster.label}" (${topCluster.count} ${topCluster.count === 1 ? 'item' : 'items'}) alongside "${secondCluster.label}" (${secondCluster.count} ${secondCluster.count === 1 ? 'item' : 'items'}).`
+      : `Your clearest thread was "${topCluster.label}" (${topCluster.count} ${topCluster.count === 1 ? 'item' : 'items'}).`
     : '';
 
   const photoLine =
