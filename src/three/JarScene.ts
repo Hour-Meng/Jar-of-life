@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { JarEntry, JarMood, SeasonAtmosphere, YearEndPhase } from '../types/jar';
+import {
+  createParticleFieldState,
+  getParticlePointSize,
+  hashString,
+  stepParticleField,
+  type ParticleFieldState,
+} from './particleMotion';
 import { buildSeasonalDiorama, type SeasonalDiorama } from './seasonalProps';
 
 const MOOD_COLORS: Record<JarMood, string> = {
@@ -28,21 +35,6 @@ interface GlassShard {
   mesh: THREE.Mesh;
   velocity: THREE.Vector3;
   angVel: THREE.Vector3;
-}
-
-interface ParticleState {
-  positions: Float32Array;
-  speeds: Float32Array;
-  phases: Float32Array;
-}
-
-function hashString(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
 }
 
 /**
@@ -190,7 +182,7 @@ export class JarScene {
   private floorMesh: THREE.Mesh;
 
   private particles: THREE.Points | null = null;
-  private particleState: ParticleState | null = null;
+  private particleState: ParticleFieldState | null = null;
   private particleTex: THREE.CanvasTexture;
   private currentAtmosphere: SeasonAtmosphere | null = null;
 
@@ -609,53 +601,25 @@ export class JarScene {
     this.rebuildParticles(atmosphere);
   }
 
+  private clearParticles(): void {
+    if (!this.particles) return;
+    this.scene.remove(this.particles);
+    this.particles.geometry.dispose();
+    (this.particles.material as THREE.Material).dispose();
+    this.particles = null;
+    this.particleState = null;
+  }
+
   private rebuildParticles(atmosphere: SeasonAtmosphere): void {
-    if (this.particles) {
-      this.scene.remove(this.particles);
-      this.particles.geometry.dispose();
-      (this.particles.material as THREE.Material).dispose();
-      this.particles = null;
-      this.particleState = null;
-    }
+    this.clearParticles();
 
-    const count = atmosphere.scene.particleCount;
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const speeds = new Float32Array(count);
-    const phases = new Float32Array(count);
-
-    const c1 = new THREE.Color(atmosphere.scene.particleColor);
-    const c2 = new THREE.Color(atmosphere.scene.particleSecondary);
-
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + hashString(`p-${i}`) * 0.7;
-      const radius = 2.6 + hashString(`r-${i}`) * 7.8;
-      positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = 0.2 + hashString(`y-${i}`) * 8.0;
-      positions[i * 3 + 2] = Math.sin(angle) * radius - 1.2;
-
-      const mix = hashString(`c-${i}`) > 0.5 ? c1 : c2;
-      colors[i * 3] = mix.r;
-      colors[i * 3 + 1] = mix.g;
-      colors[i * 3 + 2] = mix.b;
-
-      speeds[i] = 0.28 + hashString(`s-${i}`) * 0.55;
-      phases[i] = hashString(`ph-${i}`) * Math.PI * 2;
-    }
-
+    const state = createParticleFieldState(atmosphere);
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    const size =
-      atmosphere.scene.particleStyle === 'lanterns'
-        ? 0.28
-        : atmosphere.scene.particleStyle === 'leaves' || atmosphere.scene.particleStyle === 'petals'
-          ? 0.17
-          : 0.14;
+    geo.setAttribute('position', new THREE.BufferAttribute(state.positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(state.colors, 3));
 
     const mat = new THREE.PointsMaterial({
-      size,
+      size: getParticlePointSize(atmosphere.scene.particleStyle),
       map: this.particleTex,
       vertexColors: true,
       transparent: true,
@@ -666,7 +630,7 @@ export class JarScene {
     });
 
     this.particles = new THREE.Points(geo, mat);
-    this.particleState = { positions, speeds, phases };
+    this.particleState = state;
     this.scene.add(this.particles);
   }
 
@@ -1099,28 +1063,14 @@ export class JarScene {
     }
 
     if (this.particles && this.particleState && !this.reduceMotion && this.currentAtmosphere) {
-      const style = this.currentAtmosphere.scene.particleStyle;
       const posAttr = this.particles.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const { positions, speeds, phases } = this.particleState;
-      const count = speeds.length;
-
-      for (let i = 0; i < count; i++) {
-        const idx = i * 3;
-        const spd = speeds[i];
-        const ph = phases[i];
-
-        if (style === 'lanterns' || style === 'embers') {
-          positions[idx + 1] += spd * dt * 0.9;
-          positions[idx] += Math.sin(t * 0.9 + ph) * dt * 0.22;
-          if (positions[idx + 1] > 8.2) positions[idx + 1] = 0.2;
-        } else if (style === 'stars') {
-          positions[idx + 1] += Math.sin(t * 0.6 + ph) * dt * 0.06;
-        } else {
-          positions[idx + 1] -= spd * dt * 0.85;
-          positions[idx] += Math.sin(t * 1.1 + ph) * dt * 0.32;
-          if (positions[idx + 1] < 0.0) positions[idx + 1] = 8.0;
-        }
-      }
+      stepParticleField(this.particleState, {
+        style: this.currentAtmosphere.scene.particleStyle,
+        dt,
+        elapsedSec: t,
+        phase: this.phase,
+        secondsUntilNewYear: this.secondsUntilNewYear,
+      });
       posAttr.needsUpdate = true;
     }
 
@@ -1146,6 +1096,7 @@ export class JarScene {
     this.hitProxyGeo.dispose();
     this.envTexture.dispose();
     this.particleTex.dispose();
+    this.clearParticles();
     this.activeDiorama?.dispose();
     for (const t of this.photoTextureCache.values()) t.dispose();
     for (const t of this.noteTextureCache.values()) t.dispose();
