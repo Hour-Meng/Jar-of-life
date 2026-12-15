@@ -1,59 +1,81 @@
 # Jar of Life
 
-An open-source, self-hostable 3D interactive daily archive. Write down what you achieved each day — as a paragraph, a photograph, or both — and watch folded paper slips and miniature Polaroid frames stack inside a physical 3D glass jar from January through December.
+An open-source, local-first 3D daily achievement jar built with React, TypeScript, and Three.js.
 
-Ten minutes before the new year (`23:50:00` local time on December 31), the jar seals read-only and begins a live countdown. At midnight, the cork pops, the glass shatters open in 3D, and your memories bloom into a chronological **January–December Wrapped** recap that groups similar achievements together and delivers an honest year-end review.
+Write down a meaningful moment or attach a photograph each day, and watch folded wax-sealed paper slips and miniature Polaroid frames stack inside a physical 3D glass jar across the year. Ten minutes before midnight on December 31 (`23:50:00` local time), the jar seals read-only with a live countdown. At midnight, the cork pops, the glass shatters open in 3D, and your memories unfold into a chronological **Wrapped** recap.
+
+---
+
+## Why I Created Jar of Life
+
+Most of us achieve many meaningful things throughout our lives—big milestones, quiet personal wins, days we showed up when it wasn't easy—yet when someone asks us what we accomplished this year, or when we pause to look back, we often draw a blank or forget them.
+
+Forgetting what you achieved does not mean you never achieved it. More often than not, what makes people feel stuck—or feel as if their days all blur together without progress—isn't a lack of growth. The only thing missing is a tangible reminder of everything you have already built, survived, and accomplished along the way.
+
+I created **Jar of Life** to be that reminder: a quiet place to collect the moments worth keeping, see them accumulate physically day by day, and revisit your own story at the end of the year. I hope this Jar of Life always reminds you of the amazing milestones you have achieved so far.
 
 ---
 
 ## Features
 
-- **Interactive 3D Glass Jar Home Screen (Three.js)**
-  - Orbit 360°, zoom, reset camera, and click the cork/brass lid to open or close it.
-  - Every entry becomes a physical 3D object stacked chronologically from bottom to top — folded wax-sealed paper slips for notes and framed Polaroids textured from your real photos.
-  - Hover or click any slip or photo inside the jar to read and inspect it.
-  - Fills smoothly toward the shoulder as you approach `365/366` days.
+- **Interactive 3D Glass Jar (`Three.js`)**
+  - Orbit 360°, scroll to zoom, switch to **Top view**, or **Reset** the camera anytime.
+  - Click the cork/brass lid (or **Open lid**) to unseal and inspect the jar.
+  - Every note becomes a folded, wax-sealed 3D paper slip; entries with photos become framed 3D Polaroid cards textured from your images.
+  - Hover or click any slip or Polaroid inside the glass to read, edit, or delete it (with an Undo toast).
+  - Mark extra-special memories as a **Golden Card** so they gleam in gold inside the jar and appear first in your Wrapped month chapters.
 
-- **Paragraphs, Photographs, or Both**
-  - Log today’s reflection, upload a photograph (resized & compressed locally in-browser so a full year fits comfortably inside IndexedDB), or combine both.
-  - Edit or remove slips freely with an optimistic Undo toast — until the year-end lock begins.
+- **Notes, Photographs, or Both**
+  - Log a headline, a short sentence, or a full reflection—or attach a photograph (compressed locally in-browser so a full year fits comfortably in `IndexedDB`).
+  - Tag each slip with a mood (`milestone`, `craft`, `quiet`, `kinship`, `motion`, `wonder`) that tints its wax seal inside the jar.
+  - Backfill any earlier date in the year via the composer or **Chronicle**.
 
-- **Worldwide Seasonal & Cultural Calendar Atmospheres**
-  - Automatically adapts the 3D scene lighting, sky gradient, ambient particles, and palette tokens to the current month and **17 worldwide events**, including:
-    - **Halloween · Samhain Eve** (Oct 24–31)
-    - **Día de los Muertos** (Nov 1–2)
-    - **Diwali · Festival of Lights** (Kartika New Moon window)
-    - **Lunar New Year** (Chinese lunisolar `M01`)
-    - **Holi · Festival of Colors** (March full moon)
-    - **Vernal Equinox & Hanami (Cherry Blossom)** (Mar 20 – Apr 10)
-    - **Eid al-Fitr** (Shawwal 1–3, where Intl Islamic calendar is supported)
-    - **Hanukkah** (Kislev 25 – Tevet 2, where Intl Hebrew calendar is supported)
-    - **Tanabata · Star Crossing** (Jul 6–8)
-    - **Mid-Autumn Harvest Moon** (Lunar Month 8)
-    - **Summer & Winter Solstices**, **Holiday Lights**, and **New Year’s Eve Finale**
-  - Plus **12 baseline monthly seasons** and a live **Seasons & Time Simulator** in the UI so you can preview any event or test the countdown immediately.
+- **Worldwide Seasonal & Cultural Atmospheres**
+  - Adapts the 3D sky, lighting, ambient particles, and adaptive light/dark UI tokens to **12 monthly seasons** and **17 worldwide cultural & astronomical events** (including Lunar New Year, Hanami, Holi, Eid al-Fitr, Diwali, Día de los Muertos, Halloween, Hanukkah, Mid-Autumn, Tanabata, Solstices, and New Year's Eve).
+  - Includes a built-in **Seasons** time simulator so you can preview any atmosphere or test the year-end countdown without waiting for December 31.
 
-- **10-Minute Year-End Lock, Glass Shatter & Wrapped Recap**
-  - Powered by the `Temporal` API (`temporal-polyfill` bundled locally for cross-browser parity) in the user’s local IANA time zone.
-  - From **Dec 31 `23:50:00` to `23:59:59`**, all creation/editing locks read-only and a live `MM:SS` countdown ticks beside and above the jar.
-  - At **`00:00:00`**, the glass cylinder shatters into 3D fragments and opens the **January–December Wrapped** story deck:
-    - Walks chronologically from **January to December**.
-    - Groups similar paragraphs automatically using client-side **TF-IDF + cosine similarity + semantic clustering** (works 100% offline with zero API keys).
-    - Judges consistency, streaks, momentum, and themes with personalized congratulations, and exports a downloadable PNG keepsake poster.
-    - Optionally connects to a local **Ollama** or OpenAI-compatible endpoint in Settings for custom editorial prose.
+- **Year-End Countdown Lock, 3D Glass Shatter & Wrapped Theater**
+  - Uses the `Temporal` API (`temporal-polyfill` bundled offline) in your local IANA time zone.
+  - From December 31 `23:50:00` to `23:59:59`, editing locks read-only with a live `MM:SS` countdown.
+  - At `00:00:00`, the jar shatters in 3D and unlocks **Wrapped**:
+    - Walks chronologically through **only the months you logged entries in** (skipping empty months if you started mid-year), alongside your overall **Verdict**, **Themes**, **Photos** contact sheet, and **Keepsake** card.
+    - Groups similar achievements locally using client-side **TF-IDF + cosine similarity + semantic domain clustering** (100% offline, no API key required).
+    - Includes a **YouTube-style red auto-play timeline** showing each card's duration, live progress fill, hover chapter previews, click/drag scrubbing, and `Auto-play` / `Pause` / `Resume` / `Replay` controls.
+    - Exports a downloadable PNG keepsake poster, with optional BYOK / local **Ollama** prose refinement in **Settings**.
 
-- **Local-First Privacy & Portability**
-  - Zero mandatory backend, zero database setup, zero telemetry. Everything lives in your browser’s `IndexedDB` with 1-click JSON export/import.
+- **Local-First Privacy & Zero Mandatory Backend**
+  - No accounts, no tracking, and no external database required. Your notes and photos stay in your browser's `IndexedDB`, with 1-click JSON export and import for backups or moving across devices.
 
 ---
 
-## Quick Start (Linux, macOS, Windows)
+## How to Use
+
+1. **Add a note or photo**
+   - Click **Add note** in the top bar.
+   - Keep today's date (or pick an earlier date in the current year to backfill), choose a memory category, enter a title/reflection and/or attach an image, and optionally check **Golden Card**.
+   - Click **Drop into jar** (or press `Cmd/Ctrl + Enter`) to watch your slip drop into the 3D jar.
+2. **Explore your jar**
+   - Drag around the canvas to orbit 360°, scroll to zoom, and hover or click any floating/stacked card to open the slip inspector.
+3. **Search & filter in `Chronicle`**
+   - Open **Chronicle** from the top navigation to filter by month, card type (`All`, `Golden`, `Photos`, `Notes`), or search across titles, text, dates, and photo captions.
+4. **Preview seasons & year-end countdown in `Seasons`**
+   - Open **Seasons** to preview any monthly or global event atmosphere, or try presets like **Dec 31 · 10-Min Lock** and **Dec 31 · 8s to Explosion**. Click **Return to live clock** when finished.
+5. **Replay your year in `Wrapped`**
+   - Open **Wrapped** anytime (or let it open automatically after the midnight glass shatter).
+   - Jump between chapters at the top, press **Auto-play** to watch the red timeline advance through each active card, scrub along the red progress bar, or click **Download keepsake poster (PNG)** on the final card.
+6. **Back up & personalize in `Settings`**
+   - Add your optional archivist name (printed on your Wrapped PNG poster), switch paper surface mode (`Auto`, `Daylight Archival Paper`, `Evening Study Ink`), load or clear demo sample entries, export/import `.json` backups, or optionally configure an OpenAI-compatible / local Ollama endpoint for AI recap polish.
+
+---
+
+## Setup & Installation
 
 ### Prerequisites
 
-- **Node.js `>= 18`** (tested on Node `18`, `20`, `22`, `26`) and `npm`
+- **Node.js `>= 18`** and **`npm`** (works on Linux, macOS, and Windows)
+- *Optional:* **Docker** and **Docker Compose** for containerized self-hosting
 
-### 1. Clone and install
+### 1. Clone and Install
 
 ```bash
 git clone https://github.com/<your-username>/jar-of-life.git
@@ -61,68 +83,91 @@ cd jar-of-life
 npm install
 ```
 
-### 2. Run locally
+### 2. Run Locally (Development)
 
 ```bash
 npm run dev
 ```
 
-Open the local URL printed in your terminal (usually `http://localhost:5173`). Works identically on **Windows (PowerShell / CMD / WSL)**, **macOS**, and **Linux**.
+Open the local URL printed by Vite (typically `http://localhost:5173`).
 
-### 3. Build for static hosting
+### 3. Build for Static Hosting
 
 ```bash
 npm run build
 ```
 
-This generates a standalone static bundle in `dist/` you can deploy anywhere:
-- **GitHub Pages** (set `VITE_BASE_PATH=/<repo-name>/` before building if hosting at a subpath)
-- **Netlify / Vercel / Cloudflare Pages** (build command: `npm run build`, output directory: `dist`)
-- **Any local static server** (`npx serve dist`)
+This runs TypeScript type checking (`tsc -b`) and outputs a static production bundle into `dist/` that you can preview locally with:
 
----
+```bash
+npm run preview
+```
 
-## Self-Hosting with Docker (All OS)
+#### Deploying to GitHub Pages, Netlify, Vercel, or Cloudflare Pages
 
-Run a single Nginx container with zero manual Node setup:
+- **GitHub Pages (subpath deployment):** If hosting at `https://<username>.github.io/<repo-name>/`, set `VITE_BASE_PATH` (see [`.env.example`](.env.example)):
+
+  ```bash
+  VITE_BASE_PATH=/jar-of-life/ npm run build
+  ```
+
+  Then publish the generated `dist/` folder to GitHub Pages.
+- **Root domain hosts (Netlify / Vercel / Cloudflare Pages):** Use build command `npm run build` and publish directory `dist`.
+
+### 4. Self-Hosting with Docker
+
+Run a production Nginx container (serves the built app on port `8080`) with zero manual Node setup:
 
 ```bash
 docker compose up -d --build
 ```
 
-Then visit `http://localhost:8080`.
+Then open `http://localhost:8080`.
 
 ---
 
-## Testing & Previewing Year-End Features Anytime
+## Development Scripts & Testing
 
-Because you shouldn’t have to wait until December 31 to verify the app:
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start the local Vite development server |
+| `npm run build` | Type-check with `tsc -b` and create the production bundle in `dist/` |
+| `npm run preview` | Preview the production `dist/` build locally |
+| `npm test` | Run the Vitest unit test suite once |
+| `npm run test:watch` | Run Vitest in watch mode |
 
-1. Open **Settings → Sample Year Demo** and click **Load 240+ day sample** (or **Fill entire year (100%)**).
-2. Open **Seasons** to preview **Halloween**, **Lunar New Year**, **Diwali**, **Hanami**, or click **Dec 31 · 10-Min Lock** / **Dec 31 · 8s to Explosion** to watch the live read-only countdown and midnight jar explosion into **Wrapped**.
+Want to preview a brimming jar right away? Open **Settings → Sample Year Demo** and click **Load 240+ day sample** or **Fill entire year (100%)** (tagged separately so you can remove demo entries later without touching your own).
 
 ---
 
-## Automated Tests
+## Project Structure
 
-```bash
-npm test
+```text
+src/
+├── calendar/     # Temporal date/countdown math & 17 worldwide + 12 monthly atmospheres
+├── components/   # React dialogs & 3D stage wrapper (Composer, Inspector, Chronicle, Seasons, Wrapped, Settings)
+├── recap/        # Client-side TF-IDF clustering, optional AI enhancer, and Wrapped slide/timeline logic
+├── storage/      # IndexedDB persistence, image compression, JSON backup export/import, and sample data generator
+├── styles/       # Application stylesheet (app.css, paired with root tokens.css)
+├── three/        # Three.js glass jar scene, raycast pointer selection, particles, and seasonal 3D props
+└── types/        # Shared TypeScript domain interfaces
 ```
-
-Runs Vitest across the seasonal calendar resolver, 10-minute `Temporal` New Year lock & countdown math, and the TF-IDF similarity clustering & Jan–Dec Wrapped engine.
 
 ---
 
 ## Tech Stack
 
 - **UI & Build:** React 19, TypeScript, Vite
-- **3D Rendering:** Three.js (`LatheGeometry` physical glass, `OrbitControls`, raycasted 3D slips & Polaroid photo textures, procedural shard explosion)
-- **Calendar & Timezones:** `Temporal` (`temporal-polyfill` bundled offline)
-- **Persistence:** Browser `IndexedDB` + JSON Archive Export/Import
+- **3D Graphics:** Three.js (`LatheGeometry` glass jar, `OrbitControls`, raycasted 3D slips & Polaroids, procedural shatter animation)
+- **Dates & Timezones:** `Temporal` (`temporal-polyfill` bundled locally)
+- **Storage:** Browser `IndexedDB` + JSON Archive Export/Import
+- **Testing:** Vitest
 - **Icons:** `lucide-react`
 
 ---
 
-## License
+## Contributing & License
 
-MIT License — see [`LICENSE`](LICENSE).
+Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md) for development commands, design token rules, and instructions on adding new worldwide calendar events.
+
+Licensed under the **MIT License** — see [`LICENSE`](LICENSE).
