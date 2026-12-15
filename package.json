@@ -1,0 +1,30 @@
+{
+  "name": "jar-of-life",
+  "version": "1.0.0",
+  "description": "An open-source, self-hostable 3D interactive daily achievement jar with worldwide seasonal atmospheres, New Year's Eve countdown lock, glass shatter finale, and Jan-Dec Wrapped recap.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "temporal-polyfill": "^0.3.0",
+    "three": "^0.177.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@types/three": "^0.177.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

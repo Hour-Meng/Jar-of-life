@@ -1,0 +1,149 @@
+/* Hallmark · portable design tokens · theme: Almanac (adaptive seasonal anchor)
+ * Every color uses OKLCH; neutrals carry >= 0.008 chroma toward the anchor hue.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── Dynamic seasonal anchor hues (overridden per month / worldwide event) ── */
+  --anchor-hue: 78;
+  --accent-hue: 34;
+
+  /* ── Light surface tokens (Almanac default) ── */
+  --color-paper:      oklch(96.5% 0.010 var(--anchor-hue));
+  --color-paper-2:    oklch(93.5% 0.012 var(--anchor-hue));
+  --color-paper-3:    oklch(90.5% 0.014 var(--anchor-hue));
+  --color-ink:        oklch(19%   0.014 var(--anchor-hue));
+  --color-ink-2:      oklch(34%   0.014 var(--anchor-hue));
+  --color-muted:      oklch(44%   0.012 var(--anchor-hue));
+  --color-neutral:    oklch(52%   0.010 var(--anchor-hue));
+  --color-rule:       oklch(82%   0.012 var(--anchor-hue));
+  --color-rule-2:     oklch(87%   0.010 var(--anchor-hue));
+
+  --color-accent:     oklch(46%   0.165 var(--accent-hue));
+  --color-accent-2:   oklch(56%   0.140 calc(var(--accent-hue) + 28));
+  --color-accent-ink: oklch(97%   0.008 var(--anchor-hue));
+  --color-focus:      oklch(48%   0.200 var(--accent-hue));
+
+  --color-error:      oklch(48%   0.195 25);
+  --color-error-bg:   oklch(93%   0.030 25);
+  --color-success:    oklch(44%   0.140 152);
+  --color-success-bg: oklch(93%   0.028 152);
+
+  /* Stage backdrop veil for text readability over 3D seasonal canvas */
+  --color-scrim:      oklch(18% 0.012 var(--anchor-hue) / 0.45);
+  --color-shadow:     oklch(20% 0.012 var(--anchor-hue) / 0.08);
+  --color-shadow-hair:oklch(30% 0.010 var(--anchor-hue) / 0.08);
+
+  /* ── Typography (2 + 1 ceiling: Display + Body + Mono outlier <= 2 slots) ── */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body:    "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* ── Type scale (1.25 major third) ── */
+  --text-xs:        0.75rem;    /* 12px floor for captions/labels */
+  --text-sm:        0.875rem;   /* 14px minimum readable UI text */
+  --text-base:      1rem;       /* 16px body baseline */
+  --text-md:        1.25rem;
+  --text-lg:        1.5625rem;
+  --text-xl:        1.9531rem;
+  --text-2xl:       2.4414rem;
+  --text-3xl:       3.0518rem;
+  --text-display-s: clamp(1.85rem, 3vw + 0.75rem, 2.85rem);
+  --text-display:   clamp(2.25rem, 4vw + 0.9rem, 3.65rem);
+
+  /* ── Spacing scale (4pt base) ── */
+  --space-3xs: 0.125rem;  /* 2px */
+  --space-2xs: 0.25rem;   /* 4px */
+  --space-xs:  0.5rem;    /* 8px */
+  --space-sm:  0.75rem;   /* 12px */
+  --space-md:  1rem;      /* 16px */
+  --space-lg:  1.5rem;    /* 24px */
+  --space-xl:  2.5rem;    /* 40px */
+  --space-2xl: 4rem;      /* 64px */
+  --space-3xl: 6rem;      /* 96px */
+  --page-gutter: clamp(1rem, 3.5vw, 2.75rem);
+
+  /* ── Rules & radii ── */
+  --rule-hair:   1px;
+  --rule-accent: 2px;
+  --radius-none: 0px;
+  --radius-sm:   4px;
+  --radius-md:   8px;
+  --radius-lg:   14px;
+  --radius-pill: 999px;
+
+  /* ── Motion (Almanac 0.85x timing scale, exponential ease-out) ── */
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in:     cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro:   105ms;
+  --dur-short:   190ms;
+  --dur-long:    360ms;
+
+  /* ── Named z-index scale (never arbitrary 9999) ── */
+  --z-base:     1;
+  --z-raised:   10;
+  --z-dropdown: 100;
+  --z-sticky:   200;
+  --z-modal:    400;
+  --z-toast:    500;
+  --z-tooltip:  600;
+}
+
+/* ── Dark surface band (nocturnal global events & user Dark Study preference) ── */
+:root[data-surface="dark"] {
+  color-scheme: dark;
+
+  --color-paper:      oklch(14%   0.014 var(--anchor-hue));
+  --color-paper-2:    oklch(18.5% 0.015 var(--anchor-hue));
+  --color-paper-3:    oklch(23%   0.015 var(--anchor-hue));
+  --color-ink:        oklch(94%   0.008 var(--anchor-hue));
+  --color-ink-2:      oklch(81%   0.010 var(--anchor-hue));
+  --color-muted:      oklch(71%   0.010 var(--anchor-hue));
+  --color-neutral:    oklch(62%   0.010 var(--anchor-hue));
+  --color-rule:       oklch(31%   0.014 var(--anchor-hue));
+  --color-rule-2:     oklch(25%   0.012 var(--anchor-hue));
+
+  --color-accent:     oklch(76%   0.155 var(--accent-hue));
+  --color-accent-2:   oklch(72%   0.135 calc(var(--accent-hue) + 28));
+  --color-accent-ink: oklch(16%   0.016 var(--anchor-hue));
+  --color-focus:      oklch(80%   0.185 var(--accent-hue));
+
+  --color-error:      oklch(74%   0.165 25);
+  --color-error-bg:   oklch(22%   0.045 25);
+  --color-success:    oklch(74%   0.135 152);
+  --color-success-bg: oklch(22%   0.040 152);
+
+  --color-scrim:      oklch(8% 0.010 var(--anchor-hue) / 0.62);
+  --color-shadow:     oklch(6% 0.010 var(--anchor-hue) / 0.42);
+  --color-shadow-hair:oklch(90% 0.010 var(--anchor-hue) / 0.09);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-rule:  oklch(58% 0.016 var(--anchor-hue));
+    --color-muted: oklch(34% 0.014 var(--anchor-hue));
+  }
+  :root[data-surface="dark"] {
+    --color-rule:  oklch(48% 0.016 var(--anchor-hue));
+    --color-muted: oklch(82% 0.012 var(--anchor-hue));
+  }
+}
+
+@media (forced-colors: active) {
+  :root,
+  :root[data-surface="dark"] {
+    --color-paper: Canvas;
+    --color-paper-2: Canvas;
+    --color-paper-3: Canvas;
+    --color-ink: CanvasText;
+    --color-ink-2: CanvasText;
+    --color-muted: GrayText;
+    --color-rule: CanvasText;
+    --color-rule-2: GrayText;
+    --color-accent: Highlight;
+    --color-accent-ink: HighlightText;
+    --color-focus: Highlight;
+  }
+}

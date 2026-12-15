@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import type { JarEntry } from '../types/jar';
+import { buildYearWrappedReport, clusterAchievements } from './clusterEngine';
+
+function makeEntry(overrides: Partial<JarEntry> & { date: string; text: string }): JarEntry {
+  const [y, m, d] = overrides.date.split('-').map(Number);
+  return {
+    id: `test-${overrides.date}-${Math.random().toString(36).slice(2, 7)}`,
+    year: y,
+    month: m,
+    day: d,
+    dayOfYear: m * 28 + d,
+    mood: 'craft',
+    createdAt: `${overrides.date}T18:00:00Z`,
+    updatedAt: `${overrides.date}T18:00:00Z`,
+    ...overrides,
+  };
+}
+
+describe('clusterAchievements and Wrapped report engine', () => {
+  it('groups similar achievement paragraphs together meaningfully', () => {
+    const entries: JarEntry[] = [
+      makeEntry({
+        date: '2026-01-12',
+        title: 'Morning run',
+        text: 'Ran 5 kilometers along the river trail and kept an even running pace.',
+        mood: 'motion',
+      }),
+      makeEntry({
+        date: '2026-04-18',
+        title: 'Marathon build',
+        text: 'Completed a 16 km trail running session preparing for the autumn marathon.',
+        mood: 'motion',
+      }),
+      makeEntry({
+        date: '2026-02-05',
+        title: 'Release v1',
+        text: 'Shipped the open-source TypeScript parser and fixed two build bugs on GitHub.',
+        mood: 'craft',
+      }),
+      makeEntry({
+        date: '2026-07-19',
+        title: 'Design polish',
+        text: 'Built and deployed the GitHub release script with clean TypeScript tests.',
+        mood: 'craft',
+      }),
+      makeEntry({
+        date: '2026-11-24',
+        title: 'Family dinner',
+        text: 'Cooked homemade sourdough and roasted dinner with family and friends.',
+        mood: 'kinship',
+      }),
+    ];
+
+    const clusters = clusterAchievements(entries);
+    expect(clusters.length).toBeGreaterThanOrEqual(3);
+
+    const runCluster = clusters.find((c) => c.domainTag.includes('Movement'));
+    const buildCluster = clusters.find((c) => c.domainTag.includes('Craft'));
+    const familyCluster = clusters.find((c) => c.domainTag.includes('Kinship'));
+
+    expect(runCluster?.count).toBe(2);
+    expect(buildCluster?.count).toBe(2);
+    expect(familyCluster?.count).toBe(1);
+  });
+
+  it('produces chronological January to December chapters and calibrated judgment', () => {
+    const entries: JarEntry[] = [
+      makeEntry({ date: '2026-01-01', text: 'Started the daily jar habit cleanly.', mood: 'milestone' }),
+      makeEntry({ date: '2026-01-02', text: 'Logged day two before sleep.', mood: 'quiet' }),
+      makeEntry({ date: '2026-01-03', text: 'Kept the three-day streak going.', mood: 'quiet' }),
+      makeEntry({
+        date: '2026-10-31',
+        text: 'Carved a lantern and hosted neighbors.',
+        mood: 'kinship',
+        photo: {
+          id: 'p1',
+          dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          thumbUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          alt: 'Carved pumpkin on porch',
+          width: 400,
+          height: 400,
+        },
+      }),
+      makeEntry({ date: '2026-12-30', text: 'Finished wrapping the December summary.', mood: 'craft' }),
+    ];
+
+    const report = buildYearWrappedReport(entries, 2026);
+    expect(report.year).toBe(2026);
+    expect(report.filledDays).toBe(5);
+    expect(report.longestStreak).toBe(3);
+    expect(report.totalPhotos).toBe(1);
+    expect(report.chapters).toHaveLength(12);
+    expect(report.chapters[0].monthName).toBe('January');
+    expect(report.chapters[0].entryCount).toBe(3);
+    expect(report.chapters[9].monthName).toBe('October');
+    expect(report.chapters[9].photoCount).toBe(1);
+    expect(report.chapters[11].monthName).toBe('December');
+    expect(report.chapters[11].entryCount).toBe(1);
+    expect(report.congratsNote).toContain('Congratulations');
+  });
+
+  it('handles an empty year gracefully without fabricated numbers', () => {
+    const report = buildYearWrappedReport([], 2026);
+    expect(report.filledDays).toBe(0);
+    expect(report.completionRate).toBe(0);
+    expect(report.longestStreak).toBe(0);
+    expect(report.archivistTitle).toBe('Blank Ledger');
+    expect(report.chapters).toHaveLength(12);
+  });
+});

@@ -1,0 +1,16 @@
+[
+  {
+    "date": "2026-12-14",
+    "macrostructure": "Spatial Canvas",
+    "theme": "Almanac",
+    "enrichment": "interactive-3d-diorama",
+    "brief": "Jar of Life · full-screen 3D crystal-clear jar, navbar drawer composer, seasonal 3D dioramas"
+  },
+  {
+    "date": "2026-12-14",
+    "macrostructure": "Workbench",
+    "theme": "Almanac",
+    "enrichment": "interactive-3d-stage",
+    "brief": "Jar of Life · open-source self-hostable 3D daily achievement archive"
+  }
+]
