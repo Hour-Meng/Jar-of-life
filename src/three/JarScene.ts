@@ -8,6 +8,11 @@ import {
   stepParticleField,
   type ParticleFieldState,
 } from './particleMotion';
+import {
+  isOrbitDrag,
+  resolveClickedToken,
+  scheduleSelectionAfterClick,
+} from './pointerSelection';
 import { buildSeasonalDiorama, type SeasonalDiorama } from './seasonalProps';
 
 const MOOD_COLORS: Record<JarMood, string> = {
@@ -214,6 +219,7 @@ export class JarScene {
   private lidTargetTilt = 0;
   private lidAutoCloseTimer: number | null = null;
   private explosionNotifyTimer: number | null = null;
+  private selectTimer: number | null = null;
 
   private phase: YearEndPhase = 'active';
   private isExploded = false;
@@ -395,6 +401,7 @@ export class JarScene {
     dom.addEventListener('pointerdown', this.handlePointerDown);
     dom.addEventListener('pointermove', this.handlePointerMove);
     dom.addEventListener('pointerup', this.handlePointerUp);
+    dom.addEventListener('pointercancel', this.handlePointerCancel);
     dom.addEventListener('pointerleave', this.handlePointerLeave);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -920,6 +927,7 @@ export class JarScene {
   }
 
   private handlePointerDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.pointerDownPos = { x: e.clientX, y: e.clientY };
     this.updatePointer(e);
     this.pointerDownEntryId = this.pickTokenOrLid().entryId ?? this.hoveredEntryId;
@@ -937,23 +945,40 @@ export class JarScene {
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
-    const dx = e.clientX - this.pointerDownPos.x;
-    const dy = e.clientY - this.pointerDownPos.y;
-    if (Math.hypot(dx, dy) > 14) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (isOrbitDrag(this.pointerDownPos, { x: e.clientX, y: e.clientY })) {
       this.pointerDownEntryId = null;
+      this.handlePointerMove(e);
       return; // Was an orbit drag
     }
 
     this.updatePointer(e);
     const { entryId, isLid } = this.pickTokenOrLid();
-    const resolvedEntryId = entryId ?? this.pointerDownEntryId ?? this.hoveredEntryId;
+    const resolvedEntryId = resolveClickedToken(entryId, this.pointerDownEntryId, this.hoveredEntryId);
     this.pointerDownEntryId = null;
 
     if (resolvedEntryId) {
-      this.callbacks.onSelectEntry?.(resolvedEntryId);
+      if (this.hoveredEntryId !== null) {
+        this.hoveredEntryId = null;
+        this.callbacks.onHoverEntry?.(null, 0, 0);
+      }
+      this.selectTimer = scheduleSelectionAfterClick(
+        window.setTimeout.bind(window),
+        window.clearTimeout.bind(window),
+        this.selectTimer,
+        () => {
+          this.selectTimer = null;
+          this.callbacks.onSelectEntry?.(resolvedEntryId);
+        },
+      );
     } else if (isLid) {
       this.toggleLid();
     }
+  };
+
+  private handlePointerCancel = (): void => {
+    this.pointerDownEntryId = null;
+    this.handlePointerLeave();
   };
 
   private handlePointerLeave = (): void => {
@@ -1081,12 +1106,14 @@ export class JarScene {
     if (this.frameId !== null) cancelAnimationFrame(this.frameId);
     if (this.lidAutoCloseTimer !== null) window.clearTimeout(this.lidAutoCloseTimer);
     if (this.explosionNotifyTimer !== null) window.clearTimeout(this.explosionNotifyTimer);
+    if (this.selectTimer !== null) window.clearTimeout(this.selectTimer);
     this.resizeObserver.disconnect();
 
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this.handlePointerDown);
     dom.removeEventListener('pointermove', this.handlePointerMove);
     dom.removeEventListener('pointerup', this.handlePointerUp);
+    dom.removeEventListener('pointercancel', this.handlePointerCancel);
     dom.removeEventListener('pointerleave', this.handlePointerLeave);
 
     this.controls.dispose();

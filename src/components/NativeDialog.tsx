@@ -11,6 +11,16 @@ interface NativeDialogProps {
   children: ReactNode;
 }
 
+const LIGHT_DISMISS_GUARD_MS = 80;
+
+/**
+ * Returns true if the dialog opened within the current pointer/click turn and should not
+ * be light-dismissed by a trailing click event from the gesture that opened it.
+ */
+export function isWithinLightDismissGuard(openedAtMs: number | null, nowMs: number): boolean {
+  return openedAtMs !== null && nowMs - openedAtMs < LIGHT_DISMISS_GUARD_MS;
+}
+
 /**
  * Accessible native <dialog> wrapper following Modern Web Guidance:
  * - Uses native showModal() (top layer, built-in inert & Esc handling; no redundant role/aria-modal)
@@ -30,13 +40,16 @@ export function NativeDialog({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const openedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      openedAtRef.current = performance.now();
       dialog.showModal();
     } else if (!open && dialog.open) {
+      openedAtRef.current = null;
       dialog.close();
     }
   }, [open]);
@@ -45,10 +58,17 @@ export function NativeDialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    const handleCancel = (e: Event) => {
+      if (isWithinLightDismissGuard(openedAtRef.current, performance.now())) {
+        e.preventDefault();
+      }
+    };
     const handleClose = () => {
+      openedAtRef.current = null;
       dialog.returnValue = '';
       onCloseRef.current();
     };
+    dialog.addEventListener('cancel', handleCancel);
     dialog.addEventListener('close', handleClose);
 
     // Fallback for browsers without native `closedby="any"` (e.g. Safari)
@@ -68,7 +88,12 @@ export function NativeDialog({
         pressedOutside = outside(e);
       };
       const onUp = (e: PointerEvent) => {
-        if (pressedOutside && outside(e) && dialog.open) {
+        if (
+          !isWithinLightDismissGuard(openedAtRef.current, performance.now()) &&
+          pressedOutside &&
+          outside(e) &&
+          dialog.open
+        ) {
           dialog.close();
         }
         pressedOutside = false;
@@ -82,6 +107,7 @@ export function NativeDialog({
     }
 
     return () => {
+      dialog.removeEventListener('cancel', handleCancel);
       dialog.removeEventListener('close', handleClose);
       cleanupFallback?.();
     };
