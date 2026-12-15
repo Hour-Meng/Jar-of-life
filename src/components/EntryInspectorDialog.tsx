@@ -1,4 +1,4 @@
-import { Calendar, Edit3, Lock, Trash2 } from 'lucide-react';
+import { Calendar, Crown, Edit3, Lock, Trash2 } from 'lucide-react';
 import { formatReadableDate } from '../calendar/temporal';
 import type { JarEntry } from '../types/jar';
 import { NativeDialog } from './NativeDialog';
@@ -28,7 +28,7 @@ export function EntryInspectorDialog({
       size="medium"
     >
       {entry && (
-        <div className="inspector">
+        <div className={`inspector ${entry.isGolden ? 'inspector--golden' : ''}`}>
           {entry.photo && (
             <figure className="inspector__figure">
               <img
@@ -51,6 +51,12 @@ export function EntryInspectorDialog({
           )}
 
           <div className="inspector__meta">
+            {entry.isGolden && (
+              <span className="golden-badge">
+                <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
+                <span>Golden Card · Most important</span>
+              </span>
+            )}
             <span className="inspector__chip">
               <Calendar size={16} strokeWidth={2} aria-hidden="true" />
               <span>{entry.date}</span>

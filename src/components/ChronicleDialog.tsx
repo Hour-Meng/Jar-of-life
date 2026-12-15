@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Camera, Plus, Search } from 'lucide-react';
+import { Camera, Crown, Plus, Search } from 'lucide-react';
 import { formatShortDate, getMonthName, getShortMonthName } from '../calendar/temporal';
 import type { ClockState, JarEntry } from '../types/jar';
 import { NativeDialog } from './NativeDialog';
@@ -24,7 +24,7 @@ export function ChronicleDialog({
   onCreateForDate,
 }: ChronicleDialogProps) {
   const [query, setQuery] = useState('');
-  const [kindFilter, setKindFilter] = useState<'all' | 'photo' | 'text'>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | 'golden' | 'photo' | 'text'>('all');
   const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
 
   const monthCounts = useMemo(() => {
@@ -40,6 +40,7 @@ export function ChronicleDialog({
     return entries
       .filter((e) => {
         if (selectedMonth !== 'all' && e.month !== selectedMonth) return false;
+        if (kindFilter === 'golden' && !e.isGolden) return false;
         if (kindFilter === 'photo' && !e.photo) return false;
         if (kindFilter === 'text' && e.photo && !e.text.trim()) return false;
         if (q) {
@@ -113,6 +114,14 @@ export function ChronicleDialog({
             </button>
             <button
               type="button"
+              className={`btn btn--quiet btn--compact ${kindFilter === 'golden' ? 'is-selected' : ''}`}
+              onClick={() => setKindFilter('golden')}
+            >
+              <Crown size={16} strokeWidth={2} aria-hidden="true" />
+              <span>Golden</span>
+            </button>
+            <button
+              type="button"
               className={`btn btn--quiet btn--compact ${kindFilter === 'photo' ? 'is-selected' : ''}`}
               onClick={() => setKindFilter('photo')}
             >
@@ -167,7 +176,7 @@ export function ChronicleDialog({
               <li key={entry.id} className="chronicle__item">
                 <button
                   type="button"
-                  className="chronicle__card"
+                  className={`chronicle__card ${entry.isGolden ? 'chronicle__card--golden' : ''}`}
                   onClick={() => {
                     onClose();
                     onSelectEntry(entry);
@@ -187,6 +196,12 @@ export function ChronicleDialog({
                     <div className="chronicle__meta">
                       <span className="mono-num">{formatShortDate(entry.date)}</span>
                       <span>{entry.mood}</span>
+                      {entry.isGolden && (
+                        <span className="golden-badge">
+                          <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
+                          <span>Golden Card</span>
+                        </span>
+                      )}
                     </div>
                     {entry.title && <h2 className="chronicle__item-title">{entry.title}</h2>}
                     <p className="chronicle__excerpt">

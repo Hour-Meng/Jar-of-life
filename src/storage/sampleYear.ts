@@ -199,6 +199,7 @@ export function generateSampleYearEntries(year: number, fillFullYear: boolean = 
   const start = T.PlainDate.from({ year, month: 1, day: 1 });
   const totalDays = start.daysInYear;
   const entries: JarEntry[] = [];
+  const goldenMonths = new Set<number>();
 
   for (let d = 0; d < totalDays; d++) {
     // Generate ~220 rich entries across all 12 months (or full 365 if fillFullYear)
@@ -215,6 +216,11 @@ export function generateSampleYearEntries(year: number, fillFullYear: boolean = 
           ? ' Marked this down before turning off the desk lamp.'
           : '';
 
+    const isGolden = beat.mood === 'milestone' && !goldenMonths.has(current.month);
+    if (isGolden) {
+      goldenMonths.add(current.month);
+    }
+
     entries.push({
       id: `sample-${year}-${current.toString()}`,
       date: current.toString(),
@@ -228,6 +234,7 @@ export function generateSampleYearEntries(year: number, fillFullYear: boolean = 
         ? renderFilmSnapshot(beat.photoTitle, beat.palette, d + 1)
         : undefined,
       mood: beat.mood,
+      isGolden: isGolden || undefined,
       isSample: true,
       createdAt: `${current.toString()}T20:15:00Z`,
       updatedAt: `${current.toString()}T20:15:00Z`,

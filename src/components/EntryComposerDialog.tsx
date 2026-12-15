@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { ImagePlus, Lock, Trash2 } from 'lucide-react';
+import { Crown, ImagePlus, Lock, Trash2 } from 'lucide-react';
 import { formatReadableDate, formatShortDate, parsePlainDate } from '../calendar/temporal';
 import { processUploadedPhoto } from '../storage/imageProcessor';
 import type { ClockState, JarEntry, JarMood, JarPhoto } from '../types/jar';
@@ -43,6 +43,7 @@ export function EntryComposerDialog({
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [mood, setMood] = useState<JarMood>('craft');
+  const [isGolden, setIsGolden] = useState(false);
   const [photo, setPhoto] = useState<JarPhoto | undefined>(undefined);
   const [photoAlt, setPhotoAlt] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export function EntryComposerDialog({
       setTitle(editingEntry.title ?? '');
       setText(editingEntry.text);
       setMood(editingEntry.mood);
+      setIsGolden(Boolean(editingEntry.isGolden));
       setPhoto(editingEntry.photo);
       setPhotoAlt(editingEntry.photo?.alt ?? '');
     } else {
@@ -67,6 +69,7 @@ export function EntryComposerDialog({
       setTitle('');
       setText('');
       setMood('craft');
+      setIsGolden(false);
       setPhoto(undefined);
       setPhotoAlt('');
     }
@@ -138,6 +141,7 @@ export function EntryComposerDialog({
         text: trimmedText,
         photo: updatedPhoto,
         mood,
+        isGolden: isGolden || undefined,
         isSample: false,
         createdAt: editingEntry?.createdAt ?? nowIso,
         updatedAt: nowIso,
@@ -256,6 +260,24 @@ export function EntryComposerDialog({
               <span className="field__hint">Shown when hovering this slip inside the jar.</span>
             </div>
 
+            <label className={`golden-toggle ${isGolden ? 'is-active' : ''}`} htmlFor="entry-golden">
+              <input
+                id="entry-golden"
+                type="checkbox"
+                checked={isGolden}
+                onChange={(e) => setIsGolden(e.target.checked)}
+              />
+              <span className="golden-toggle__copy">
+                <span className="golden-toggle__title">
+                  <Crown size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>Golden Card · Most important memory</span>
+                </span>
+                <span className="golden-toggle__hint">
+                  Gleams in gold inside the 3D jar and appears first in this month’s Wrapped chapter.
+                </span>
+              </span>
+            </label>
+
             <div className="field">
               <label htmlFor="entry-paragraph" className="field__label">
                 What did you achieve or appreciate?
@@ -372,13 +394,14 @@ export function EntryComposerDialog({
                 <li key={item.id}>
                   <button
                     type="button"
-                    className="recent-row"
+                    className={`recent-row ${item.isGolden ? 'recent-row--golden' : ''}`}
                     onClick={() => {
                       onClose();
                       onSelectRecent(item);
                     }}
                   >
                     <span className="recent-row__date mono-num">
+                      {item.isGolden && <Crown size={12} strokeWidth={2.2} aria-hidden="true" />}{' '}
                       {formatShortDate(item.date)}
                     </span>
                     <span className="recent-row__text">

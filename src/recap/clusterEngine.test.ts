@@ -108,4 +108,86 @@ describe('clusterAchievements and Wrapped report engine', () => {
     expect(report.archivistTitle).toBe('Blank Ledger');
     expect(report.chapters).toHaveLength(12);
   });
+
+  it('places Golden Cards first in every month chapter even when shorter than other entries', () => {
+    const photo = {
+      id: 'p-mar',
+      dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      thumbUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      alt: 'March mountain walk',
+      width: 400,
+      height: 400,
+    };
+
+    const entries: JarEntry[] = [
+      // March: 3 longer/photo entries + 1 short Golden Card
+      makeEntry({
+        id: 'mar-photo-long',
+        date: '2026-03-04',
+        text: 'Long detailed paragraph with a photograph attached that normally dominates score.',
+        photo,
+      }),
+      makeEntry({
+        id: 'mar-essay-1',
+        date: '2026-03-10',
+        text: 'Another very long reflective journal paragraph written after an evening walk.',
+      }),
+      makeEntry({
+        id: 'mar-essay-2',
+        date: '2026-03-15',
+        text: 'A third detailed journal entry about work and daily craft milestones.',
+      }),
+      makeEntry({
+        id: 'mar-golden',
+        date: '2026-03-22',
+        title: 'Most important moment',
+        text: 'Short golden note.',
+        mood: 'milestone',
+        isGolden: true,
+      }),
+      // July: multiple Golden Cards + regular entry
+      makeEntry({
+        id: 'jul-regular',
+        date: '2026-07-02',
+        text: 'Very long regular July paragraph that should trail behind every golden card.',
+        photo,
+      }),
+      makeEntry({
+        id: 'jul-golden-1',
+        date: '2026-07-11',
+        text: 'First golden card.',
+        isGolden: true,
+      }),
+      makeEntry({
+        id: 'jul-golden-2',
+        date: '2026-07-18',
+        text: 'Second golden card with more detail.',
+        isGolden: true,
+      }),
+      makeEntry({
+        id: 'jul-golden-3',
+        date: '2026-07-24',
+        text: 'Third golden card.',
+        isGolden: true,
+      }),
+      makeEntry({
+        id: 'jul-golden-4',
+        date: '2026-07-29',
+        text: 'Fourth golden card.',
+        isGolden: true,
+      }),
+    ];
+
+    const report = buildYearWrappedReport(entries, 2026);
+    const march = report.chapters[2];
+    expect(march.monthName).toBe('March');
+    expect(march.highlights).toHaveLength(3);
+    expect(march.highlights[0].id).toBe('mar-golden');
+    expect(march.highlights[0].isGolden).toBe(true);
+
+    const july = report.chapters[6];
+    expect(july.monthName).toBe('July');
+    expect(july.highlights).toHaveLength(4);
+    expect(july.highlights.every((e) => e.isGolden)).toBe(true);
+  });
 });

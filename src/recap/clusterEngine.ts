@@ -312,7 +312,11 @@ export function clusterAchievements(entries: JarEntry[]): AchievementCluster[] {
 
       const highlights = clusterEntries
         .filter((e) => e.text.trim().length > 0 || e.title)
-        .toSorted((a, b) => b.text.length - a.text.length)
+        .toSorted(
+          (a, b) =>
+            Number(Boolean(b.isGolden)) - Number(Boolean(a.isGolden)) ||
+            b.text.length - a.text.length,
+        )
         .slice(0, 3)
         .map((e) => ({
           date: e.date,
@@ -497,13 +501,15 @@ export function buildYearWrappedReport(entries: JarEntry[], year: number): YearW
     const topClusterLabel =
       [...clusterFreq.entries()].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-    const highlights = list
-      .toSorted((a, b) => {
-        const aScore = (a.photo ? 40 : 0) + a.text.length;
-        const bScore = (b.photo ? 40 : 0) + b.text.length;
-        return bScore - aScore;
-      })
-      .slice(0, 3);
+    const sortedMonth = list.toSorted((a, b) => {
+      const goldenDiff = Number(Boolean(b.isGolden)) - Number(Boolean(a.isGolden));
+      if (goldenDiff !== 0) return goldenDiff;
+      const aScore = (a.photo ? 40 : 0) + a.text.length;
+      const bScore = (b.photo ? 40 : 0) + b.text.length;
+      return bScore - aScore || a.date.localeCompare(b.date);
+    });
+    const goldenCount = sortedMonth.filter((e) => e.isGolden).length;
+    const highlights = sortedMonth.slice(0, Math.max(3, goldenCount));
 
     const monthName = getMonthName(m);
     let verdictLine = `Quiet ${monthName} — no slips dropped into the jar.`;

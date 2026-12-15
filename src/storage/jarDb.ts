@@ -271,6 +271,7 @@ export async function importArchiveJson(rawJson: string): Promise<{ importedCoun
       text: typeof item.text === 'string' ? item.text : '',
       photo: item.photo && typeof item.photo.dataUrl === 'string' ? item.photo : undefined,
       mood: item.mood ?? 'craft',
+      isGolden: item.isGolden ? true : undefined,
       isSample: Boolean(item.isSample),
       createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
       updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),

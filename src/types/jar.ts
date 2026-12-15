@@ -41,6 +41,8 @@ export interface JarEntry {
   photo?: JarPhoto;
   /** Semantic vibe tag (user-selectable or auto-suggested) */
   mood: JarMood;
+  /** Marks this entry as a Golden Card — most important card in the jar, pinned first in Wrapped */
+  isGolden?: boolean;
   /** Whether this entry was synthesized by the optional "Load sample year" demo */
   isSample?: boolean;
   createdAt: string;

@@ -125,25 +125,51 @@ function createSkyBackdropTexture(top: string, bottom: string, glow: string): TH
   return tex;
 }
 
-function createNoteSlipTexture(colorHex: string, moodHex: string): THREE.CanvasTexture {
+function createNoteSlipTexture(
+  colorHex: string,
+  moodHex: string,
+  isGolden = false,
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 96;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = colorHex;
-    ctx.fillRect(0, 0, 128, 96);
+    if (isGolden) {
+      const grad = ctx.createLinearGradient(0, 0, 128, 96);
+      grad.addColorStop(0, '#fae29c');
+      grad.addColorStop(0.5, '#d69d34');
+      grad.addColorStop(1, '#f4cf6a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 96);
 
-    ctx.fillStyle = 'rgba(40, 35, 30, 0.16)';
+      ctx.strokeStyle = 'rgba(110, 72, 10, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(6, 6, 116, 84);
+
+      ctx.fillStyle = 'rgba(72, 46, 8, 0.34)';
+    } else {
+      ctx.fillStyle = colorHex;
+      ctx.fillRect(0, 0, 128, 96);
+      ctx.fillStyle = 'rgba(40, 35, 30, 0.16)';
+    }
+
     ctx.fillRect(14, 24, 96, 3);
     ctx.fillRect(14, 38, 84, 3);
     ctx.fillRect(14, 52, 92, 3);
     ctx.fillRect(14, 66, 62, 3);
 
-    ctx.fillStyle = moodHex;
+    ctx.fillStyle = isGolden ? '#8c2d19' : moodHex;
     ctx.beginPath();
     ctx.arc(104, 74, 9, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isGolden) {
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath();
+      ctx.arc(101, 71, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -199,6 +225,13 @@ export class JarScene {
     color: '#f8f5ef',
     roughness: 0.72,
     metalness: 0.02,
+  });
+  private goldenPolaroidFrameMat = new THREE.MeshStandardMaterial({
+    color: '#e8bf5a',
+    roughness: 0.26,
+    metalness: 0.7,
+    emissive: '#6e4b0c',
+    emissiveIntensity: 0.22,
   });
   private hitProxyMat = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -729,7 +762,10 @@ export class JarScene {
     const moodHex = MOOD_COLORS[entry.mood] ?? MOOD_COLORS.craft;
 
     if (entry.photo) {
-      const frame = new THREE.Mesh(this.polaroidFrameGeo, this.polaroidFrameMat);
+      const frame = new THREE.Mesh(
+        this.polaroidFrameGeo,
+        entry.isGolden ? this.goldenPolaroidFrameMat : this.polaroidFrameMat,
+      );
       frame.userData.entryId = entry.id;
       group.add(frame);
 
@@ -756,19 +792,24 @@ export class JarScene {
       backPhoto.userData.entryId = entry.id;
       group.add(backPhoto);
     } else {
-      const tint = PAPER_TINTS[Math.floor(seed * PAPER_TINTS.length) % PAPER_TINTS.length];
-      const key = `${tint}-${moodHex}`;
+      const isGolden = Boolean(entry.isGolden);
+      const tint = isGolden
+        ? '#f2cb68'
+        : PAPER_TINTS[Math.floor(seed * PAPER_TINTS.length) % PAPER_TINTS.length];
+      const key = `${tint}-${moodHex}-${isGolden ? 'gold' : 'paper'}`;
       let noteTex = this.noteTextureCache.get(key);
       if (!noteTex) {
-        noteTex = createNoteSlipTexture(tint, moodHex);
+        noteTex = createNoteSlipTexture(tint, moodHex, isGolden);
         this.noteTextureCache.set(key, noteTex);
       }
       let noteMat = this.noteMaterialCache.get(key);
       if (!noteMat) {
         noteMat = new THREE.MeshStandardMaterial({
           map: noteTex,
-          roughness: 0.82,
-          metalness: 0.01,
+          roughness: isGolden ? 0.26 : 0.82,
+          metalness: isGolden ? 0.65 : 0.01,
+          emissive: isGolden ? new THREE.Color('#7a5410') : new THREE.Color('#000000'),
+          emissiveIntensity: isGolden ? 0.24 : 0,
         });
         this.noteMaterialCache.set(key, noteMat);
       }
@@ -1129,6 +1170,7 @@ export class JarScene {
     for (const t of this.noteTextureCache.values()) t.dispose();
     for (const m of this.noteMaterialCache.values()) m.dispose();
     this.polaroidFrameMat.dispose();
+    this.goldenPolaroidFrameMat.dispose();
     this.hitProxyMat.dispose();
     this.glassMaterial.dispose();
     this.glassRimMaterial.dispose();

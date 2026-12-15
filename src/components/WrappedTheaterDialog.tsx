@@ -3,6 +3,7 @@ import {
   Award,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Download,
   Layers,
   Pause,
@@ -218,7 +219,11 @@ export function WrappedTheaterDialog({
 
   const currentSlide = slides[slideIndex] ?? slides[0];
   const photoEntries = useMemo(
-    () => yearEntries.filter((e) => Boolean(e.photo)).slice(0, 24),
+    () =>
+      yearEntries
+        .filter((e) => Boolean(e.photo))
+        .toSorted((a, b) => Number(Boolean(b.isGolden)) - Number(Boolean(a.isGolden)))
+        .slice(0, 24),
     [yearEntries],
   );
 
@@ -343,7 +348,10 @@ export function WrappedTheaterDialog({
                 ) : (
                   <div className="wrapped-highlights">
                     {chapter.highlights.map((item) => (
-                      <div key={item.id} className="wrapped-highlight">
+                      <div
+                        key={item.id}
+                        className={`wrapped-highlight ${item.isGolden ? 'wrapped-highlight--golden' : ''}`}
+                      >
                         {item.photo && (
                           <img
                             src={item.photo.thumbUrl}
@@ -354,9 +362,17 @@ export function WrappedTheaterDialog({
                           />
                         )}
                         <div className="wrapped-highlight__body">
-                          <span className="mono-num wrapped-highlight__date">
-                            {formatShortDate(item.date)} · {item.mood}
-                          </span>
+                          <div className="wrapped-highlight__meta">
+                            <span className="mono-num wrapped-highlight__date">
+                              {formatShortDate(item.date)} · {item.mood}
+                            </span>
+                            {item.isGolden && (
+                              <span className="golden-badge">
+                                <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
+                                <span>Golden Card</span>
+                              </span>
+                            )}
+                          </div>
                           {item.title && <h3>{item.title}</h3>}
                           <p>{item.text || item.photo?.alt}</p>
                         </div>
@@ -414,7 +430,10 @@ export function WrappedTheaterDialog({
               <h2 className="wrapped-card__headline">Visual memories inside {year}</h2>
               <div className="wrapped-photo-grid">
                 {photoEntries.map((item) => (
-                  <figure key={item.id} className="wrapped-polaroid">
+                  <figure
+                    key={item.id}
+                    className={`wrapped-polaroid ${item.isGolden ? 'wrapped-polaroid--golden' : ''}`}
+                  >
                     <img
                       src={item.photo!.thumbUrl}
                       alt={item.photo!.alt}

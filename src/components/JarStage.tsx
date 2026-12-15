@@ -3,6 +3,7 @@ import {
   Camera,
   ChevronDown,
   ChevronUp,
+  Crown,
   Lock,
   RotateCcw,
   Sparkles,
@@ -176,14 +177,22 @@ export function JarStage({
 
       {hoveredInfo && (
         <div
-          className="jar-stage__tooltip"
+          className={`jar-stage__tooltip ${hoveredInfo.entry.isGolden ? 'jar-stage__tooltip--golden' : ''}`}
           style={{
             left: `${Math.min(window.innerWidth - 260, Math.max(16, hoveredInfo.x + 14))}px`,
             top: `${Math.max(16, hoveredInfo.y - 12)}px`,
           }}
           role="status"
         >
-          <p className="jar-stage__tooltip-date">{formatShortDate(hoveredInfo.entry.date)}</p>
+          <div className="jar-stage__tooltip-head">
+            <p className="jar-stage__tooltip-date">{formatShortDate(hoveredInfo.entry.date)}</p>
+            {hoveredInfo.entry.isGolden && (
+              <span className="golden-badge">
+                <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
+                <span>Golden Card</span>
+              </span>
+            )}
+          </div>
           <p className="jar-stage__tooltip-title">
             {hoveredInfo.entry.title ||
               hoveredInfo.entry.text.slice(0, 56) ||
