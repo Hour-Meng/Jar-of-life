@@ -6,3 +6,6 @@ dist
 .DS_Store
 Thumbs.db
 coverage
+*.tsbuildinfo
+jar-of-life-backup-*.json
+jar-of-life-*-wrapped.png
