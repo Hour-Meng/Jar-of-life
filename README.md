@@ -32,7 +32,7 @@ I created **Jar of Life** to be that reminder: a quiet place to collect the mome
 
 - **Worldwide Seasonal & Cultural Atmospheres**
   - Adapts the 3D sky, lighting, ambient particles, and adaptive light/dark UI tokens to **12 monthly seasons** and **17 worldwide cultural & astronomical events** (including Lunar New Year, Hanami, Holi, Eid al-Fitr, Diwali, Día de los Muertos, Halloween, Hanukkah, Mid-Autumn, Tanabata, Solstices, and New Year's Eve).
-  - Includes a built-in **Seasons** time simulator so you can preview any atmosphere or test the year-end countdown without waiting for December 31.
+  - Includes a built-in **Seasons** preview panel so you can try any monthly or cultural atmosphere anytime.
 
 - **Year-End Countdown Lock, 3D Glass Shatter & Wrapped Theater**
   - Uses the `Temporal` API (`temporal-polyfill` bundled offline) in your local IANA time zone.
@@ -58,8 +58,8 @@ I created **Jar of Life** to be that reminder: a quiet place to collect the mome
    - Drag around the canvas to orbit 360°, scroll to zoom, and hover or click any floating/stacked card to open the slip inspector.
 3. **Search & filter in `Chronicle`**
    - Open **Chronicle** from the top navigation to filter by month, card type (`All`, `Golden`, `Photos`, `Notes`), or search across titles, text, dates, and photo captions.
-4. **Preview seasons & year-end countdown in `Seasons`**
-   - Open **Seasons** to preview any monthly or global event atmosphere, or try presets like **Dec 31 · 10-Min Lock** and **Dec 31 · 8s to Explosion**. Click **Return to live clock** when finished.
+4. **Preview seasons in `Seasons`**
+   - Open **Seasons** to preview any monthly or worldwide event atmosphere (or sample seasonal dates), and click **Return to live clock** when finished.
 5. **Replay your year in `Wrapped`**
    - Open **Wrapped** anytime (or let it open automatically after the midnight glass shatter).
    - Jump between chapters at the top, press **Auto-play** to watch the red timeline advance through each active card, scrub along the red progress bar, or click **Download keepsake poster (PNG)** on the final card.
