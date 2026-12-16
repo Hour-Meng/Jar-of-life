@@ -7,6 +7,7 @@ import {
   hashString,
   stepParticleField,
   type ParticleFieldState,
+  type ParticleStyle,
 } from './particleMotion';
 import {
   isOrbitDrag,
@@ -88,18 +89,104 @@ function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   return env;
 }
 
-function createSoftParticleTexture(): THREE.CanvasTexture {
+function createParticleStyleTexture(style: ParticleStyle): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
   canvas.height = 64;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.45, 'rgba(255,255,255,0.68)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
+    if (style === 'snow') {
+      const glow = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
+      glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+      glow.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 64, 64);
+
+      ctx.save();
+      ctx.translate(32, 32);
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 22);
+        ctx.moveTo(-4, 13);
+        ctx.lineTo(0, 17);
+        ctx.lineTo(4, 13);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (style === 'stars') {
+      const glow = ctx.createRadialGradient(32, 32, 1, 32, 32, 28);
+      glow.addColorStop(0, 'rgba(255,255,255,1)');
+      glow.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 64, 64);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(32, 6);
+      ctx.quadraticCurveTo(34, 30, 58, 32);
+      ctx.quadraticCurveTo(34, 34, 32, 58);
+      ctx.quadraticCurveTo(30, 34, 6, 32);
+      ctx.quadraticCurveTo(30, 30, 32, 6);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style === 'petals') {
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.save();
+      ctx.translate(32, 32);
+      ctx.rotate(-0.35);
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.bezierCurveTo(18, -14, 18, 14, 0, 22);
+      ctx.bezierCurveTo(-18, 14, -18, -14, 0, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (style === 'leaves') {
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.save();
+      ctx.translate(32, 32);
+      ctx.rotate(0.25);
+      ctx.beginPath();
+      ctx.moveTo(0, -23);
+      ctx.quadraticCurveTo(15, -4, 0, 22);
+      ctx.quadraticCurveTo(-15, -4, 0, -23);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (style === 'confetti') {
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.save();
+      ctx.translate(32, 32);
+      ctx.rotate(0.45);
+      ctx.fillRect(-9, -16, 18, 32);
+      ctx.restore();
+    } else if (style === 'lanterns') {
+      const glow = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+      glow.addColorStop(0, 'rgba(255,255,255,1)');
+      glow.addColorStop(0.55, 'rgba(255,255,255,0.52)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 64, 64);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.beginPath();
+      ctx.roundRect(21, 16, 22, 28, 8);
+      ctx.fill();
+    } else {
+      const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.45, 'rgba(255,255,255,0.68)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 64);
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -214,7 +301,6 @@ export class JarScene {
 
   private particles: THREE.Points | null = null;
   private particleState: ParticleFieldState | null = null;
-  private particleTex: THREE.CanvasTexture;
   private currentAtmosphere: SeasonAtmosphere | null = null;
 
   private tokenRecords: TokenMeshRecord[] = [];
@@ -303,7 +389,6 @@ export class JarScene {
     this.scene.fog = new THREE.FogExp2('#16161c', 0.032);
     this.envTexture = createStudioEnvironment(this.renderer);
     this.scene.environment = this.envTexture;
-    this.particleTex = createSoftParticleTexture();
 
     this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 120);
     this.camera.position.set(0.3, 2.95, 10.6);
@@ -645,7 +730,9 @@ export class JarScene {
     if (!this.particles) return;
     this.scene.remove(this.particles);
     this.particles.geometry.dispose();
-    (this.particles.material as THREE.Material).dispose();
+    const mat = this.particles.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
     this.particles = null;
     this.particleState = null;
   }
@@ -658,12 +745,13 @@ export class JarScene {
     geo.setAttribute('position', new THREE.BufferAttribute(state.positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(state.colors, 3));
 
+    const spriteTex = createParticleStyleTexture(atmosphere.scene.particleStyle);
     const mat = new THREE.PointsMaterial({
       size: getParticlePointSize(atmosphere.scene.particleStyle),
-      map: this.particleTex,
+      map: spriteTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.85,
       depthWrite: false,
       blending:
         atmosphere.preferredSurface === 'dark' ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -1163,7 +1251,6 @@ export class JarScene {
     this.polaroidPhotoGeo.dispose();
     this.hitProxyGeo.dispose();
     this.envTexture.dispose();
-    this.particleTex.dispose();
     this.clearParticles();
     this.activeDiorama?.dispose();
     for (const t of this.photoTextureCache.values()) t.dispose();
