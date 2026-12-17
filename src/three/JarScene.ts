@@ -167,6 +167,19 @@ function createParticleStyleTexture(style: ParticleStyle): THREE.CanvasTexture {
       ctx.rotate(0.45);
       ctx.fillRect(-9, -16, 18, 32);
       ctx.restore();
+    } else if (style === 'rain') {
+      const grad = ctx.createLinearGradient(36, 8, 28, 56);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.32, 'rgba(255,255,255,0.68)');
+      grad.addColorStop(0.84, 'rgba(255,255,255,0.96)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.18)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(36, 8);
+      ctx.lineTo(28, 56);
+      ctx.stroke();
     } else if (style === 'lanterns') {
       const glow = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
       glow.addColorStop(0, 'rgba(255,255,255,1)');

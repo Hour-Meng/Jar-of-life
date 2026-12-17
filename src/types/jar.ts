@@ -93,6 +93,7 @@ export interface SeasonAtmosphere {
     particleSecondary: string;
     particleStyle:
       | 'snow'
+      | 'rain'
       | 'petals'
       | 'embers'
       | 'lanterns'

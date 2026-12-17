@@ -107,5 +107,13 @@ describe('particleMotion New Year Eve Finale and seasonal particles', () => {
     const lanternY0 = lanternState.positions[1];
     stepParticleField(lanternState, { style: 'lanterns', dt: 0.5, elapsedSec: 0.5 });
     expect(lanternState.positions[1]).toBeGreaterThan(lanternY0);
+
+    const april = getAtmosphereById('month-04')!;
+    expect(april.scene.particleStyle).toBe('rain');
+    const rainState = createParticleFieldState(april);
+    const rainY0 = rainState.positions[1];
+    stepParticleField(rainState, { style: 'rain', dt: 0.2, elapsedSec: 0.2 });
+    expect(rainState.positions[1]).toBeLessThan(rainY0);
+    expect(Number.isFinite(rainState.positions[0])).toBe(true);
   });
 });

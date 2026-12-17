@@ -42,6 +42,7 @@ export function hashString(str: string): number {
  */
 export function getParticlePointSize(style: ParticleStyle): number {
   if (style === 'lanterns') return 0.28;
+  if (style === 'rain') return 0.22;
   if (style === 'leaves' || style === 'petals') return 0.17;
   if (style === 'stars') return 0.16;
   return 0.14;
@@ -131,6 +132,13 @@ export function stepParticleField(state: ParticleFieldState, options: ParticleSt
       positions[idx + 1] += spd * dt * 0.9;
       positions[idx] += Math.sin(elapsedSec * 0.9 + ph) * dt * 0.22;
       if (positions[idx + 1] > 8.2) positions[idx + 1] = 0.2;
+    } else if (style === 'rain') {
+      positions[idx + 1] -= (2.5 + spd * 2.0) * dt;
+      positions[idx] -= (0.28 + spd * 0.12) * dt;
+      if (positions[idx + 1] < 0.0) {
+        positions[idx + 1] = 8.0;
+        positions[idx] = Math.cos(angles[i]) * radii[i];
+      }
     } else {
       positions[idx + 1] -= spd * dt * 0.85;
       positions[idx] += Math.sin(elapsedSec * 1.1 + ph) * dt * 0.32;

@@ -77,11 +77,36 @@ describe('buildSeasonalDiorama', () => {
     }
   });
 
-  it('constructs, animates, and disposes all 12 monthly baseline dioramas cleanly', () => {
+  it('constructs, animates, and disposes all 12 monthly baseline dioramas cleanly with full population', () => {
     for (const month of MONTHLY_BASELINES) {
       const diorama = buildSeasonalDiorama(month.id, -0.18);
-      expect(diorama.group.children.length).toBeGreaterThanOrEqual(2);
-      diorama.update(1.0);
+      expect(diorama.group).toBeInstanceOf(THREE.Group);
+      expect(diorama.group.children.length).toBeGreaterThanOrEqual(12);
+
+      for (const t of [0, 1.25, 4.75]) {
+        diorama.update(t);
+      }
+
+      let pointLightCount = 0;
+      diorama.group.traverse((obj) => {
+        expect(Number.isFinite(obj.position.x)).toBe(true);
+        expect(Number.isFinite(obj.position.y)).toBe(true);
+        expect(Number.isFinite(obj.position.z)).toBe(true);
+        expect(Number.isFinite(obj.scale.x)).toBe(true);
+        expect(Number.isFinite(obj.scale.y)).toBe(true);
+        expect(Number.isFinite(obj.scale.z)).toBe(true);
+        if (obj instanceof THREE.PointLight) {
+          pointLightCount++;
+        }
+        if (obj instanceof THREE.InstancedMesh) {
+          const arr = obj.instanceMatrix.array;
+          for (let i = 0; i < arr.length; i++) {
+            expect(Number.isFinite(arr[i])).toBe(true);
+          }
+        }
+      });
+
+      expect(pointLightCount).toBeLessThanOrEqual(2);
       expect(() => diorama.dispose()).not.toThrow();
     }
   });

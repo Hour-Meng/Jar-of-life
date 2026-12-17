@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface SeasonalDiorama {
   group: THREE.Group;
@@ -13,7 +14,65 @@ export type GroundStyle =
   | 'meadow'
   | 'terrace'
   | 'water'
-  | 'zellige';
+  | 'zellige'
+  | 'sand'
+  | 'slate';
+
+export type DeciduousTreeSpecies = 'birch' | 'oak' | 'maple' | 'willow' | 'hawthorn' | 'bare';
+
+export interface DeciduousTreeOptions {
+  species?: DeciduousTreeSpecies;
+  barkColor?: string;
+  barkRidgeColor?: string;
+  leafPalette?: string[];
+  blossomColor?: string;
+  leafClusters?: number;
+  swayAmp?: number;
+}
+
+export interface CloudWispConfig {
+  x: number;
+  y: number;
+  z: number;
+  scale?: number;
+  opacity?: number;
+  tint?: string;
+  driftAmp?: number;
+  speed?: number;
+}
+
+export interface SteppingStoneSpec {
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+  rot: number;
+}
+
+export interface WaterPoolOptions {
+  animated?: boolean;
+  rimStoneHex?: string;
+  rimCount?: number;
+  seed?: number;
+  shimmerHex?: string;
+}
+
+export interface OpenBookOptions {
+  coverHex?: string;
+  pageHex?: string;
+  inkHex?: string;
+  ribbonHex?: string;
+  illustrated?: boolean;
+  tiltX?: number;
+}
+
+export interface WeatherLanternOptions {
+  metalHex?: string;
+  flameHex?: string;
+  lightIntensity?: number;
+  postHeight?: number;
+  rotY?: number;
+}
 
 export interface MoonOptions {
   x: number;
@@ -151,6 +210,145 @@ export function createStarGeometry(outerR: number, innerR: number, depth = 0.04)
     bevelThickness: depth * 0.35,
   });
   geo.center();
+  return geo;
+}
+
+/**
+ * Guards scatter and prop placement so the central jar plinth (r < 2.15) and the
+ * front camera viewing corridor (|x| < 1.85 for z > 0.5) remain unobstructed.
+ */
+export function isClearOfJarCorridor(x: number, z: number, minRadius = 2.15): boolean {
+  if (Math.hypot(x, z) < minRadius) return false;
+  if (z > 0.5 && Math.abs(x) < 1.85) return false;
+  return true;
+}
+
+/**
+ * Creates, configures, and registers a procedural CanvasTexture on the builder.
+ */
+export function createCanvasTex(
+  builder: DioramaBuilder,
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  repeat?: [number, number],
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    draw(ctx, width, height);
+  }
+  const tex = builder.tex(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat[0], repeat[1]);
+  }
+  return tex;
+}
+
+/**
+ * Normalizes planar XZ UVs on a BufferGeometry into [0, 1] range.
+ */
+export function normalizePlanarUVs(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  if (!bb || !pos) return geo;
+  const spanX = Math.max(0.0001, bb.max.x - bb.min.x);
+  const spanZ = Math.max(0.0001, bb.max.z - bb.min.z);
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uvs[i * 2] = (pos.getX(i) - bb.min.x) / spanX;
+    uvs[i * 2 + 1] = (pos.getZ(i) - bb.min.z) / spanZ;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  return geo;
+}
+
+/**
+ * Merges indexed or non-indexed BufferGeometries safely, disposing source parts
+ * and registering the merged result on the builder.
+ */
+export function mergeAndTrack(
+  builder: DioramaBuilder,
+  parts: THREE.BufferGeometry[],
+): THREE.BufferGeometry {
+  const normalized = parts.map((g) => {
+    const nonIdx = g.index ? g.toNonIndexed() : g.clone();
+    if (!nonIdx.getAttribute('normal')) nonIdx.computeVertexNormals();
+    if (!nonIdx.getAttribute('uv')) {
+      const count = nonIdx.getAttribute('position').count;
+      nonIdx.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    g.dispose();
+    return nonIdx;
+  });
+  const merged = mergeGeometries(normalized, false);
+  for (const g of normalized) g.dispose();
+  if (!merged) {
+    return builder.geo(new THREE.BufferGeometry());
+  }
+  return builder.geo(merged);
+}
+
+/**
+ * Builds an arched botanical leaf geometry with a central midrib crease and natural droop.
+ */
+export function createBotanicalLeafGeometry(
+  width: number,
+  length: number,
+  cordate = false,
+): THREE.BufferGeometry {
+  const uSegs = 6;
+  const vSegs = 8;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let j = 0; j <= vSegs; j++) {
+    const v = j / vSegs;
+    let wEnv: number;
+    if (cordate) {
+      wEnv = Math.sin(Math.pow(v, 0.45) * Math.PI) * (1.15 - 0.35 * v);
+    } else {
+      const serration = v > 0.15 && v < 0.92 ? 1 + 0.08 * Math.sin(v * Math.PI * 12) : 1;
+      wEnv = Math.sin(Math.pow(v, 0.68) * Math.PI) * serration;
+    }
+
+    const droopY = -length * 0.22 * v * v + length * 0.06 * Math.sin(v * Math.PI);
+    const zLen = v * length;
+
+    for (let i = 0; i <= uSegs; i++) {
+      const u = i / uSegs;
+      const su = u * 2 - 1;
+      const px = su * width * 0.5 * wEnv;
+      const foldY = Math.abs(su) * width * 0.11 * wEnv;
+      const baseLobeZ = cordate && v < 0.22 ? -width * 0.14 * (1 - v / 0.22) * Math.abs(su) : 0;
+      positions.push(px, droopY + foldY, zLen + baseLobeZ);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let j = 0; j < vSegs; j++) {
+    for (let i = 0; i < uSegs; i++) {
+      const a = j * (uSegs + 1) + i;
+      const b = a + 1;
+      const c = a + (uSegs + 1);
+      const d = c + 1;
+      indices.push(a, c, d);
+      indices.push(a, d, b);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
   return geo;
 }
 
@@ -423,6 +621,59 @@ function createGroundPatternTexture(
         }
       }
       ctx.globalAlpha = 1;
+    } else if (style === 'sand') {
+      // Soft wind-rippled coastal sand dunes + fine shell & mineral flecks
+      for (let i = 0; i < 65; i++) {
+        const y = (i / 65) * size;
+        ctx.strokeStyle = i % 2 === 0 ? secondaryHex : accentHex;
+        ctx.globalAlpha = 0.15 + rng() * 0.16;
+        ctx.lineWidth = 2.2 + rng() * 2.5;
+        ctx.beginPath();
+        for (let x = 0; x <= size; x += 24) {
+          const wy = y + Math.sin(x * 0.025 + i * 0.7) * 7;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
+      for (let i = 0; i < 280; i++) {
+        ctx.globalAlpha = 0.16 + rng() * 0.24;
+        ctx.fillStyle = rng() > 0.5 ? secondaryHex : accentHex;
+        ctx.fillRect(rng() * size, rng() * size, 1.8, 1.8);
+      }
+      ctx.globalAlpha = 1;
+    } else if (style === 'slate') {
+      // Damp architectural slate pavers with mineral veining & glistening seam highlights
+      const cols = 7;
+      const rows = 7;
+      const cw = size / cols;
+      const ch = size / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const offset = r % 2 === 0 ? 0 : cw * 0.5;
+          const x = ((c * cw + offset) % size) + 2;
+          const y = r * ch + 2;
+          ctx.fillStyle = rng() > 0.45 ? secondaryHex : primaryHex;
+          ctx.globalAlpha = 0.45 + rng() * 0.38;
+          ctx.fillRect(x, y, cw - 4, ch - 4);
+          ctx.strokeStyle = accentHex;
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(x, y, cw - 4, ch - 4);
+        }
+      }
+      for (let i = 0; i < 70; i++) {
+        ctx.strokeStyle = secondaryHex;
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = 1;
+        const sx = rng() * size;
+        const sy = rng() * size;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 18 + rng() * 34, sy + (rng() - 0.5) * 16);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     } else {
       // 'terrace' — soft mineral travertine / stone veining & subtle concentric patio rings
       for (let i = 0; i < 75; i++) {
@@ -453,7 +704,12 @@ function createGroundPatternTexture(
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
-  if (style === 'cobblestone' || style === 'flagstone' || style === 'zellige') {
+  if (
+    style === 'cobblestone' ||
+    style === 'flagstone' ||
+    style === 'zellige' ||
+    style === 'slate'
+  ) {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(3, 3);
@@ -593,8 +849,17 @@ export class DioramaBuilder {
       map: colorMap,
       alphaMap,
       transparent: true,
-      roughness: style === 'water' ? 0.16 : style === 'snow' ? 0.62 : 0.88,
-      metalness: style === 'water' ? 0.45 : 0.04,
+      roughness:
+        style === 'water'
+          ? 0.16
+          : style === 'slate'
+            ? 0.38
+            : style === 'snow'
+              ? 0.62
+              : style === 'sand'
+                ? 0.9
+                : 0.88,
+      metalness: style === 'water' ? 0.45 : style === 'slate' ? 0.16 : 0.04,
       depthWrite: false,
     });
 
@@ -633,6 +898,7 @@ export class DioramaBuilder {
     const moonShader = this.mat(
       new THREE.ShaderMaterial({
         transparent: true,
+        depthWrite: false,
         fog: false,
         uniforms: {
           uLunarMap: { value: lunarMap },
@@ -694,16 +960,24 @@ export class DioramaBuilder {
             float terminatorOffset = (detail - 0.72) * 0.08;
             float sunlit = smoothstep(-0.04, 0.12, ndotl + terminatorOffset);
 
-            // Realistic lunar Lommel-Seeliger-style limb contrast (less flat than Lambert)
-            float limb = pow(ndotv, 0.28);
-            vec3 litColor = regolith * uTint * (0.82 + 0.36 * sunlit) * (0.88 + 0.16 * limb);
+            // Detect night vs daylight sky so daytime moons fade unlit limbs invisibly into the sky
+            float skyLuma = dot(uSkyTint, vec3(0.299, 0.587, 0.114));
+            float isDaySky = smoothstep(0.35, 0.65, skyLuma);
 
-            // Soft sky-blended earthshine on the unlit limb so the dark disc blends naturally into twilight
-            vec3 earthshine = mix(uSkyTint * 1.45, regolith * vec3(0.72, 0.80, 0.96) * 0.36, 0.42);
+            // Realistic lunar Lommel-Seeliger-style limb contrast
+            float limb = pow(ndotv, 0.28);
+            vec3 nightLit = regolith * uTint * (0.82 + 0.36 * sunlit) * (0.88 + 0.16 * limb);
+            vec3 dayLit = mix(uSkyTint, uTint * 1.14, smoothstep(0.45, 0.92, detail) * 0.86 + 0.14);
+            vec3 litColor = mix(nightLit, dayLit, isDaySky);
+
+            // Soft sky-blended earthshine on night skies; seamless atmospheric blend on daytime skies
+            vec3 nightEarthshine = mix(uSkyTint * 1.45, regolith * vec3(0.72, 0.80, 0.96) * 0.36, 0.42);
+            vec3 earthshine = mix(nightEarthshine, uSkyTint, isDaySky);
             vec3 finalColor = mix(earthshine, litColor, sunlit);
 
-            // Smooth anti-aliased sphere edge, slightly translucent on dark earthshine limb
-            float limbAlpha = mix(0.68, 1.0, sunlit);
+            // Smooth anti-aliased sphere edge, fading unlit limb completely on bright skies
+            float unlitAlpha = mix(0.68, 0.0, isDaySky);
+            float limbAlpha = mix(unlitAlpha, 1.0, sunlit);
             float edgeAlpha = smoothstep(0.0, 0.085, ndotv) * limbAlpha;
             gl_FragColor = vec4(finalColor, edgeAlpha);
           }
@@ -1922,6 +2196,1121 @@ export class DioramaBuilder {
     const mesh = new THREE.Mesh(geo, mat);
     this.group.add(mesh);
     return mesh;
+  }
+
+  /**
+   * Adds a sculpted wind-blown snowdrift bank seated cleanly below floorY so edges melt naturally.
+   */
+  public addSnowDrift(
+    x: number,
+    floorY: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    rotY = 0,
+    seed = 101,
+    colorHex = '#eef4fa',
+  ): THREE.Mesh {
+    const rng = createRng(seed);
+    const geo = this.geo(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.54));
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const radial = Math.hypot(vx, vz);
+      const a = Math.atan2(vz, vx);
+      const ridge = 1 + 0.16 * Math.sin(a * 2 + seed * 0.3) + 0.09 * Math.cos(a * 3 - 0.7);
+      const crest = vy > 0.05 ? 1 + 0.22 * Math.sin(vx * 2.1 + 0.4) * (1 - radial * 0.5) : 1;
+      pos.setXYZ(i, vx * ridge, vy * crest, vz * ridge);
+    }
+    geo.computeVertexNormals();
+
+    const snowTex = createCanvasTex(this, 128, 128, (ctx, w, h) => {
+      ctx.fillStyle = colorHex;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 120; i++) {
+        ctx.fillStyle = rng() > 0.3 ? 'rgba(255,255,255,0.65)' : 'rgba(182,202,224,0.28)';
+        ctx.fillRect(rng() * w, rng() * h, 1.5, 1.5);
+      }
+    });
+    const mat = this.stdMat({ map: snowTex, roughness: 0.65, metalness: 0.02 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, floorY - 0.02, z);
+    mesh.scale.set(rx, ry, rz);
+    mesh.rotation.y = rotY;
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  /**
+   * Adds organic stepping stones with speckled granite/limestone texture and mossy edge tufts.
+   */
+  public addSteppingStones(
+    floorY: number,
+    stones: SteppingStoneSpec[],
+    baseHex: string,
+    speckHex: string,
+    mossHex: string,
+    seed = 307,
+  ): THREE.Group {
+    const g = new THREE.Group();
+    const rng = createRng(seed);
+    const stoneTex = createCanvasTex(this, 128, 128, (ctx, w, h) => {
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 150; i++) {
+        ctx.fillStyle = speckHex;
+        ctx.globalAlpha = 0.14 + rng() * 0.24;
+        ctx.beginPath();
+        ctx.arc(rng() * w, rng() * h, 1 + rng() * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+
+    const stoneMat = this.stdMat({ map: stoneTex, roughness: 0.88 });
+    const mossMat = this.stdMat({ color: mossHex, roughness: 0.94 });
+    const mossGeo = this.geo(new THREE.SphereGeometry(0.065, 8, 6));
+
+    for (let idx = 0; idx < stones.length; idx++) {
+      const s = stones[idx];
+      const geo = this.geo(new THREE.CylinderGeometry(0.92, 1.0, 0.065, 14, 2));
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const a = Math.atan2(vz, vx);
+        const lobe = 1 + 0.12 * Math.sin(a * 3 + idx * 1.9) + 0.07 * Math.cos(a * 5 - idx);
+        const dome = vy > 0 ? 0.014 * Math.max(0, 1 - (vx * vx + vz * vz)) : 0;
+        pos.setXYZ(i, vx * lobe, vy + dome, vz * lobe);
+      }
+      geo.computeVertexNormals();
+
+      const slab = new THREE.Mesh(geo, stoneMat);
+      slab.position.set(s.x, floorY + 0.02, s.z);
+      slab.scale.set(s.rx, 1, s.rz);
+      slab.rotation.y = s.rot;
+      slab.receiveShadow = true;
+      slab.castShadow = true;
+      g.add(slab);
+
+      for (let m = 0; m < 2; m++) {
+        const ma = s.rot + m * 2.6 + rng() * 0.8;
+        const tuft = new THREE.Mesh(mossGeo, mossMat);
+        tuft.position.set(
+          s.x + Math.cos(ma) * s.rx * 0.92,
+          floorY + 0.015,
+          s.z + Math.sin(ma) * s.rz * 0.92,
+        );
+        tuft.scale.set(1.4 + rng() * 0.6, 0.36, 1.1 + rng() * 0.5);
+        tuft.rotation.y = ma;
+        g.add(tuft);
+      }
+    }
+    this.group.add(g);
+    return g;
+  }
+
+  /**
+   * Adds soft layered daytime cloud wisps in the distant sky (fog: false) that drift gently.
+   */
+  public addCloudWisps(clouds: CloudWispConfig[]): THREE.Group {
+    const root = new THREE.Group();
+    const puffTex = createCanvasTex(this, 256, 128, (ctx, w, h) => {
+      const puffs = [
+        { cx: w * 0.32, cy: h * 0.58, r: 44 },
+        { cx: w * 0.5, cy: h * 0.44, r: 56 },
+        { cx: w * 0.68, cy: h * 0.58, r: 42 },
+      ];
+      for (const p of puffs) {
+        const grad = ctx.createRadialGradient(p.cx, p.cy, 4, p.cx, p.cy, p.r);
+        grad.addColorStop(0, 'rgba(255,255,255,0.92)');
+        grad.addColorStop(0.55, 'rgba(255,255,255,0.45)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+    });
+
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i];
+      const spriteMat = this.mat(
+        new THREE.SpriteMaterial({
+          map: puffTex,
+          color: c.tint ?? '#ffffff',
+          transparent: true,
+          opacity: c.opacity ?? 0.65,
+          depthWrite: false,
+          fog: false,
+        }),
+      );
+      const sp = new THREE.Sprite(spriteMat);
+      const sc = c.scale ?? 4.2;
+      sp.position.set(c.x, c.y, c.z);
+      sp.scale.set(sc * 1.9, sc * 0.85, 1);
+      root.add(sp);
+
+      this.floatingObjects.push({
+        mesh: sp,
+        phase: i * 1.37 + c.x * 0.3,
+        ampY: c.driftAmp ?? 0.08,
+        speed: c.speed ?? 0.45,
+        baseY: c.y,
+      });
+    }
+    this.group.add(root);
+    return root;
+  }
+
+  /**
+   * Adds an organic reflective water pool or snowmelt puddle with animated ripple shader
+   * and optional smooth shoreline pebbles.
+   */
+  public addWaterPool(
+    x: number,
+    floorY: number,
+    z: number,
+    rx: number,
+    rz: number,
+    deepHex: string,
+    shallowHex: string,
+    options: WaterPoolOptions = {},
+  ): THREE.Group {
+    const {
+      animated = true,
+      rimStoneHex,
+      rimCount = 10,
+      seed = 509,
+      shimmerHex = '#ffffff',
+    } = options;
+    const rng = createRng(seed);
+    const poolGroup = new THREE.Group();
+    poolGroup.position.set(x, floorY, z);
+
+    const shape = new THREE.Shape();
+    const pts = 32;
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const lobe = 1 + 0.14 * Math.sin(a * 3 + seed) + 0.08 * Math.cos(a * 5 - seed * 0.5);
+      const px = Math.cos(a) * rx * lobe;
+      const pz = Math.sin(a) * rz * lobe;
+      if (i === 0) shape.moveTo(px, pz);
+      else shape.lineTo(px, pz);
+    }
+    shape.closePath();
+
+    const waterGeo = this.geo(new THREE.ShapeGeometry(shape, 16));
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const waterMat = this.mat(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uTime: { value: 0 },
+          uDeep: { value: new THREE.Color(deepHex) },
+          uShallow: { value: new THREE.Color(shallowHex) },
+          uShimmer: { value: new THREE.Color(shimmerHex) },
+          uRadii: { value: new THREE.Vector2(Math.max(0.1, rx), Math.max(0.1, rz)) },
+          uAnimated: { value: animated ? 1 : 0 },
+        },
+        vertexShader: `
+          varying vec3 vLocal;
+          void main() {
+            vLocal = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uDeep;
+          uniform vec3 uShallow;
+          uniform vec3 uShimmer;
+          uniform vec2 uRadii;
+          uniform float uAnimated;
+          varying vec3 vLocal;
+
+          void main() {
+            vec2 norm = vec2(vLocal.x / uRadii.x, vLocal.z / uRadii.y);
+            float dist = length(norm);
+            float depth = clamp(1.0 - dist, 0.0, 1.0);
+            vec3 col = mix(uShallow, uDeep, smoothstep(0.08, 0.72, depth));
+
+            float r1 = sin(dist * 18.0 - uTime * 2.4 * uAnimated) * 0.5 + 0.5;
+            float r2 = sin((vLocal.x * 5.2 + vLocal.z * 3.8) + uTime * 1.7 * uAnimated) * 0.5 + 0.5;
+            float glint = smoothstep(0.76, 0.98, r1 * 0.6 + r2 * 0.4) * smoothstep(0.05, 0.5, depth);
+            col = mix(col, uShimmer, glint * 0.42);
+
+            float alpha = smoothstep(1.04, 0.82, dist) * 0.86;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+      }),
+    );
+    this.shaderMaterials.push(waterMat);
+
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = 0.012;
+    poolGroup.add(waterMesh);
+
+    if (rimStoneHex && rimCount > 0) {
+      const stoneMat = this.stdMat({ color: rimStoneHex, roughness: 0.84 });
+      const stoneGeo = this.geo(new THREE.DodecahedronGeometry(0.11, 1));
+      for (let i = 0; i < rimCount; i++) {
+        const a = (i / rimCount) * Math.PI * 2 + rng() * 0.25;
+        const lobe = 1 + 0.14 * Math.sin(a * 3 + seed) + 0.08 * Math.cos(a * 5 - seed * 0.5);
+        const px = Math.cos(a) * rx * lobe * 0.98;
+        const pz = Math.sin(a) * rz * lobe * 0.98;
+        const st = new THREE.Mesh(stoneGeo, stoneMat);
+        st.position.set(px, 0.025, pz);
+        st.scale.set(0.75 + rng() * 0.9, 0.35 + rng() * 0.25, 0.7 + rng() * 0.7);
+        st.rotation.y = rng() * Math.PI * 2;
+        st.castShadow = true;
+        st.receiveShadow = true;
+        poolGroup.add(st);
+      }
+    }
+
+    this.group.add(poolGroup);
+    return poolGroup;
+  }
+
+  /**
+   * Adds a species-distinct sculpted deciduous tree (birch, oak, maple, willow,
+   * hawthorn, or bare winter skeleton) with flared roots and instanced botanical foliage.
+   */
+  public addDeciduousTree(
+    x: number,
+    floorY: number,
+    z: number,
+    scale = 1,
+    options: DeciduousTreeOptions = {},
+  ): THREE.Group {
+    const {
+      species = 'oak',
+      barkColor,
+      barkRidgeColor,
+      leafPalette,
+      blossomColor,
+      leafClusters = 22,
+      swayAmp = 0.018,
+    } = options;
+
+    const tree = new THREE.Group();
+    tree.position.set(x, floorY, z);
+    tree.scale.setScalar(scale);
+
+    const rng = createRng(Math.round((x + 53) * 89 + (z + 29) * 37));
+    const defaultBark =
+      species === 'birch'
+        ? ['#e6e2d8', '#3c3733']
+        : species === 'willow'
+          ? ['#4f4234', '#2e241b']
+          : species === 'bare'
+            ? ['#3b3634', '#1f1b1a']
+            : ['#4b382b', '#261b14'];
+    const barkMain = barkColor ?? defaultBark[0];
+    const barkDark = barkRidgeColor ?? defaultBark[1];
+
+    const barkTex = createCanvasTex(
+      this,
+      128,
+      256,
+      (ctx, w, h) => {
+        ctx.fillStyle = barkMain;
+        ctx.fillRect(0, 0, w, h);
+        if (species === 'birch') {
+          for (let i = 0; i < 110; i++) {
+            ctx.fillStyle = barkDark;
+            ctx.globalAlpha = 0.35 + rng() * 0.45;
+            ctx.fillRect(rng() * w, rng() * h, 14 + rng() * 34, 1.8 + rng() * 3.2);
+          }
+        } else {
+          for (let i = 0; i < 120; i++) {
+            ctx.fillStyle = barkDark;
+            ctx.globalAlpha = 0.18 + rng() * 0.32;
+            ctx.fillRect(rng() * w, rng() * h, 2 + rng() * 4, 20 + rng() * 46);
+          }
+        }
+        ctx.globalAlpha = 1;
+      },
+      [1, 2],
+    );
+    const barkMat = this.stdMat({ map: barkTex, roughness: 0.9 });
+
+    // Flared anchor roots seated cleanly into floorY
+    for (let r = 0; r < 4; r++) {
+      const a = (r / 4) * Math.PI * 2 + 0.35;
+      const rootGeo = this.geo(
+        createTaperedTubeGeometry(
+          [
+            new THREE.Vector3(Math.cos(a) * 0.06, 0.24, Math.sin(a) * 0.06),
+            new THREE.Vector3(Math.cos(a) * 0.32, 0.01, Math.sin(a) * 0.32),
+          ],
+          0.075,
+          0.022,
+          7,
+          6,
+        ),
+      );
+      const rm = new THREE.Mesh(rootGeo, barkMat);
+      rm.castShadow = true;
+      tree.add(rm);
+    }
+
+    const trunkH = species === 'birch' ? 2.55 : species === 'willow' ? 2.15 : 2.25;
+    const trunkR = species === 'birch' ? 0.13 : species === 'oak' ? 0.21 : 0.18;
+    const lean = species === 'birch' ? 0.16 : 0.11;
+    const trunkPts = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-lean * 0.6, trunkH * 0.35, 0.06),
+      new THREE.Vector3(lean * 0.8, trunkH * 0.72, -0.05),
+      new THREE.Vector3(lean * 0.3, trunkH, 0.04),
+    ];
+    const trunk = new THREE.Mesh(
+      this.geo(createTaperedTubeGeometry(trunkPts, trunkR, trunkR * 0.42, 16, 10)),
+      barkMat,
+    );
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    const boughSpecs =
+      species === 'birch'
+        ? [
+            [new THREE.Vector3(0.05, 1.45, 0), new THREE.Vector3(-0.35, 2.05, 0.18), new THREE.Vector3(-0.55, 2.75, 0.26)],
+            [new THREE.Vector3(0.08, 1.75, -0.03), new THREE.Vector3(0.42, 2.35, 0.14), new THREE.Vector3(0.62, 2.95, 0.18)],
+            [new THREE.Vector3(0.04, 2.05, 0.02), new THREE.Vector3(0.08, 2.65, -0.28), new THREE.Vector3(-0.12, 3.2, -0.45)],
+            [new THREE.Vector3(-0.04, 1.85, 0.03), new THREE.Vector3(-0.44, 2.45, -0.22), new THREE.Vector3(-0.62, 3.05, -0.3)],
+          ]
+        : [
+            [new THREE.Vector3(0.05, 1.38, 0), new THREE.Vector3(0.55, 1.85, 0.24), new THREE.Vector3(0.98, 2.28, 0.16)],
+            [new THREE.Vector3(-0.04, 1.55, 0.03), new THREE.Vector3(-0.58, 2.02, -0.16), new THREE.Vector3(-1.02, 2.44, -0.08)],
+            [new THREE.Vector3(0.04, 1.92, -0.02), new THREE.Vector3(0.22, 2.48, -0.38), new THREE.Vector3(0.48, 2.86, -0.58)],
+            [new THREE.Vector3(-0.02, 1.78, 0.04), new THREE.Vector3(-0.34, 2.25, 0.42), new THREE.Vector3(-0.54, 2.68, 0.62)],
+            [new THREE.Vector3(0.02, 2.12, 0.03), new THREE.Vector3(0.18, 2.65, 0.28), new THREE.Vector3(0.28, 3.08, 0.34)],
+          ];
+
+    const crownAnchors: THREE.Vector3[] = [trunkPts[3].clone()];
+    for (const pts of boughSpecs) {
+      const bough = new THREE.Mesh(
+        this.geo(createTaperedTubeGeometry(pts, trunkR * 0.42, 0.022, 12, 7)),
+        barkMat,
+      );
+      bough.castShadow = true;
+      tree.add(bough);
+      crownAnchors.push(pts[1].clone(), pts[2].clone());
+    }
+
+    const crownGroup = new THREE.Group();
+    tree.add(crownGroup);
+
+    const defaultPalette =
+      species === 'birch'
+        ? ['#94be78', '#b7d48c', '#7fa968', '#cce0a0']
+        : species === 'maple'
+          ? ['#cf592a', '#e38834', '#b83c24', '#e8aa46']
+          : species === 'willow'
+            ? ['#6d9661', '#88ad76', '#567c4e']
+            : species === 'hawthorn'
+              ? ['#658f58', '#7ba668', '#527848']
+              : species === 'bare'
+                ? ['#8c6c4e', '#75593f']
+                : ['#557d47', '#6c9658', '#44683a'];
+
+    const paletteHexes = leafPalette ?? (species === 'bare' ? [] : defaultPalette);
+
+    if (species === 'willow') {
+      // Draping willow tendrils with narrow weeping leaves along curved hanging strands
+      const tendrilMat = this.stdMat({ color: '#5c7549', roughness: 0.85 });
+      const willowLeafGeo = this.geo(createBotanicalLeafGeometry(0.055, 0.24, false));
+      const willowLeafMat = this.stdMat({
+        color: '#ffffff',
+        roughness: 0.72,
+        side: THREE.DoubleSide,
+      });
+      const totalLeaves = crownAnchors.length * 2 * 10;
+      const inst = new THREE.InstancedMesh(willowLeafGeo, willowLeafMat, totalLeaves);
+      this.trackDisposable(inst);
+      const dummy = new THREE.Object3D();
+      const colPalette = paletteHexes.map((h) => new THREE.Color(h));
+      let lIdx = 0;
+
+      for (const anchor of crownAnchors) {
+        for (let s = 0; s < 2; s++) {
+          const ox = anchor.x + (rng() - 0.5) * 0.45;
+          const oz = anchor.z + (rng() - 0.5) * 0.45;
+          const dropLen = 0.85 + rng() * 0.65;
+          const strandPts = [
+            new THREE.Vector3(ox, anchor.y, oz),
+            new THREE.Vector3(ox * 1.06, anchor.y - dropLen * 0.45, oz * 1.06),
+            new THREE.Vector3(ox * 1.1, Math.max(0.32, anchor.y - dropLen), oz * 1.1),
+          ];
+          const strand = new THREE.Mesh(
+            this.geo(createTaperedTubeGeometry(strandPts, 0.015, 0.005, 8, 5)),
+            tendrilMat,
+          );
+          crownGroup.add(strand);
+
+          for (let k = 0; k < 10; k++) {
+            const t = (k + 0.5) / 10;
+            const py = THREE.MathUtils.lerp(strandPts[0].y, strandPts[2].y, t);
+            const px = THREE.MathUtils.lerp(strandPts[0].x, strandPts[2].x, t) + (rng() - 0.5) * 0.08;
+            const pz = THREE.MathUtils.lerp(strandPts[0].z, strandPts[2].z, t) + (rng() - 0.5) * 0.08;
+            dummy.position.set(px, py, pz);
+            dummy.rotation.set(Math.PI * 0.42 + (rng() - 0.5) * 0.35, rng() * Math.PI * 2, 0);
+            dummy.scale.setScalar(0.8 + rng() * 0.5);
+            dummy.updateMatrix();
+            inst.setMatrixAt(lIdx, dummy.matrix);
+            inst.setColorAt(lIdx, colPalette[lIdx % colPalette.length]);
+            lIdx++;
+          }
+        }
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      crownGroup.add(inst);
+    } else if (paletteHexes.length > 0) {
+      let leafGeo: THREE.BufferGeometry;
+      if (species === 'maple') {
+        const ms = new THREE.Shape();
+        ms.moveTo(0, 0);
+        ms.lineTo(-0.045, 0.035);
+        ms.lineTo(-0.075, 0.075);
+        ms.lineTo(-0.025, 0.07);
+        ms.lineTo(-0.04, 0.13);
+        ms.lineTo(0, 0.1);
+        ms.lineTo(0.04, 0.13);
+        ms.lineTo(0.025, 0.07);
+        ms.lineTo(0.075, 0.075);
+        ms.lineTo(0.045, 0.035);
+        ms.closePath();
+        leafGeo = this.geo(new THREE.ShapeGeometry(ms, 2));
+      } else {
+        leafGeo = this.geo(createBotanicalLeafGeometry(0.11, 0.19, species === 'birch'));
+      }
+
+      const leafMat = this.stdMat({
+        color: '#ffffff',
+        roughness: 0.74,
+        side: THREE.DoubleSide,
+      });
+      const count = crownAnchors.length * leafClusters;
+      const inst = new THREE.InstancedMesh(leafGeo, leafMat, count);
+      inst.castShadow = true;
+      this.trackDisposable(inst);
+
+      const colPalette = paletteHexes.map((h) => new THREE.Color(h));
+      const dummy = new THREE.Object3D();
+      let idx = 0;
+      for (const c of crownAnchors) {
+        for (let k = 0; k < leafClusters; k++) {
+          const theta = rng() * Math.PI * 2;
+          const phi = Math.acos(2 * rng() - 1);
+          const rad = 0.08 + Math.pow(rng(), 0.55) * (species === 'bare' ? 0.25 : 0.48);
+          dummy.position.set(
+            c.x + Math.sin(phi) * Math.cos(theta) * rad * 1.15,
+            c.y + Math.cos(phi) * rad * 0.74,
+            c.z + Math.sin(phi) * Math.sin(theta) * rad * 1.15,
+          );
+          dummy.rotation.set((rng() - 0.5) * 1.8, rng() * Math.PI * 2, (rng() - 0.5) * 1.8);
+          dummy.scale.setScalar(0.85 + rng() * 0.65);
+          dummy.updateMatrix();
+          inst.setMatrixAt(idx, dummy.matrix);
+          inst.setColorAt(idx, colPalette[idx % colPalette.length]);
+          idx++;
+        }
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      crownGroup.add(inst);
+
+      if (blossomColor || species === 'hawthorn') {
+        const bShape = new THREE.Shape();
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2;
+          const aMid = a + Math.PI / 5;
+          const x1 = Math.cos(a) * 0.014;
+          const y1 = Math.sin(a) * 0.014;
+          const cx = Math.cos(aMid) * 0.055;
+          const cy = Math.sin(aMid) * 0.055;
+          const x2 = Math.cos(a + (Math.PI * 2) / 5) * 0.014;
+          const y2 = Math.sin(a + (Math.PI * 2) / 5) * 0.014;
+          if (p === 0) bShape.moveTo(x1, y1);
+          bShape.quadraticCurveTo(cx, cy, x2, y2);
+        }
+        bShape.closePath();
+        const bGeo = this.geo(new THREE.ShapeGeometry(bShape, 2));
+        const bMat = this.stdMat({
+          color: blossomColor ?? '#fff9f0',
+          roughness: 0.6,
+          side: THREE.DoubleSide,
+        });
+        const bInst = new THREE.InstancedMesh(bGeo, bMat, crownAnchors.length * 10);
+        this.trackDisposable(bInst);
+        let bIdx = 0;
+        for (const c of crownAnchors) {
+          for (let k = 0; k < 10; k++) {
+            const theta = rng() * Math.PI * 2;
+            const rad = 0.14 + rng() * 0.44;
+            dummy.position.set(
+              c.x + Math.cos(theta) * rad,
+              c.y + (rng() - 0.35) * 0.36,
+              c.z + Math.sin(theta) * rad,
+            );
+            dummy.rotation.set((rng() - 0.5) * 1.6, rng() * Math.PI * 2, (rng() - 0.5) * 1.6);
+            dummy.scale.setScalar(0.8 + rng() * 0.55);
+            dummy.updateMatrix();
+            bInst.setMatrixAt(bIdx++, dummy.matrix);
+          }
+        }
+        bInst.instanceMatrix.needsUpdate = true;
+        crownGroup.add(bInst);
+      }
+    }
+
+    if (swayAmp > 0) {
+      this.swayingObjects.push({
+        mesh: crownGroup,
+        phase: x * 0.9 + z * 1.3,
+        amp: swayAmp,
+        axis: 'z',
+      });
+    }
+
+    this.group.add(tree);
+    return tree;
+  }
+
+  /**
+   * Scatters instanced ground foliage, fallen leaves, pebbles, or shells safely around the jar.
+   */
+  public addGroundScatter(
+    floorY: number,
+    count: number,
+    itemGeo: THREE.BufferGeometry,
+    paletteHexes: string[],
+    options: {
+      minRadius?: number;
+      maxRadius?: number;
+      scaleRange?: [number, number];
+      yOffset?: number;
+      seed?: number;
+      allowInFrontCorridor?: boolean;
+      tiltAmp?: number;
+    } = {},
+  ): THREE.InstancedMesh {
+    const {
+      minRadius = 2.18,
+      maxRadius = 7.4,
+      scaleRange = [0.75, 1.35],
+      yOffset = 0.015,
+      seed = 773,
+      allowInFrontCorridor = true,
+      tiltAmp = 0.25,
+    } = options;
+    const rng = createRng(seed);
+    const mat = this.stdMat({
+      color: '#ffffff',
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    });
+
+    const placements: { x: number; z: number; rotX: number; rotY: number; rotZ: number; s: number }[] = [];
+    for (let attempt = 0; attempt < count * 4 && placements.length < count; attempt++) {
+      const a = rng() * Math.PI * 2;
+      const r = THREE.MathUtils.lerp(minRadius, maxRadius, Math.pow(rng(), 0.7));
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (!allowInFrontCorridor && !isClearOfJarCorridor(x, z, minRadius)) continue;
+      if (Math.hypot(x, z) < minRadius) continue;
+      placements.push({
+        x,
+        z,
+        rotX: -Math.PI / 2 + (rng() - 0.5) * tiltAmp,
+        rotY: rng() * Math.PI * 2,
+        rotZ: (rng() - 0.5) * tiltAmp,
+        s: THREE.MathUtils.lerp(scaleRange[0], scaleRange[1], rng()),
+      });
+    }
+
+    const inst = new THREE.InstancedMesh(itemGeo, mat, Math.max(1, placements.length));
+    inst.receiveShadow = true;
+    this.trackDisposable(inst);
+    const palette = paletteHexes.map((h) => new THREE.Color(h));
+    const dummy = new THREE.Object3D();
+
+    for (let i = 0; i < placements.length; i++) {
+      const p = placements[i];
+      dummy.position.set(p.x, floorY + yOffset, p.z);
+      dummy.rotation.set(p.rotX, p.rotY, p.rotZ);
+      dummy.scale.setScalar(p.s);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      inst.setColorAt(i, palette[i % palette.length]);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    this.group.add(inst);
+    return inst;
+  }
+
+  /**
+   * Adds a sculpted open hardcover ledger/almanac with bowed page blocks,
+   * Canvas2D ink ruling/botanical plate, brass corner accents, and optional ribbon bookmark.
+   */
+  public addOpenBook(
+    x: number,
+    y: number,
+    z: number,
+    rotY = 0,
+    scale = 1,
+    options: OpenBookOptions = {},
+  ): THREE.Group {
+    const {
+      coverHex = '#4b382c',
+      pageHex = '#f5eedf',
+      inkHex = '#3c352f',
+      ribbonHex,
+      illustrated = true,
+      tiltX = 0,
+    } = options;
+
+    const book = new THREE.Group();
+    book.position.set(x, y, z);
+    book.rotation.set(tiltX, rotY, 0);
+    book.scale.setScalar(scale);
+
+    const coverMat = this.stdMat({ color: coverHex, roughness: 0.72 });
+    const brassMat = this.stdMat({ color: '#c89e4e', roughness: 0.32, metalness: 0.76 });
+
+    const leftBoard = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.46, 0.025, 0.62)), coverMat);
+    leftBoard.position.set(-0.24, 0.015, 0);
+    leftBoard.rotation.z = -0.05;
+    leftBoard.castShadow = true;
+
+    const rightBoard = new THREE.Mesh(this.geo(new THREE.BoxGeometry(0.46, 0.025, 0.62)), coverMat);
+    rightBoard.position.set(0.24, 0.015, 0);
+    rightBoard.rotation.z = 0.05;
+    rightBoard.castShadow = true;
+
+    const spine = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 10, 1, false, 0, Math.PI)),
+      coverMat,
+    );
+    spine.rotation.x = Math.PI / 2;
+    spine.rotation.z = Math.PI;
+    spine.position.set(0, 0.015, 0);
+
+    // Bowed page spread via custom arched extrusion cross-section
+    const pageTex = createCanvasTex(this, 256, 192, (ctx, w, h) => {
+      ctx.fillStyle = pageHex;
+      ctx.fillRect(0, 0, w, h);
+      // Spine shadow
+      const g = ctx.createLinearGradient(w * 0.45, 0, w * 0.55, 0);
+      g.addColorStop(0, 'rgba(60,45,30,0)');
+      g.addColorStop(0.5, 'rgba(60,45,30,0.28)');
+      g.addColorStop(1, 'rgba(60,45,30,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(w * 0.44, 0, w * 0.12, h);
+
+      ctx.strokeStyle = inkHex;
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = 1.6;
+      for (let row = 28; row < h - 20; row += 16) {
+        ctx.beginPath();
+        ctx.moveTo(22, row);
+        ctx.lineTo(w * 0.44, row);
+        ctx.stroke();
+        if (!illustrated || row > 110) {
+          ctx.beginPath();
+          ctx.moveTo(w * 0.56, row);
+          ctx.lineTo(w - 22, row);
+          ctx.stroke();
+        }
+      }
+      if (illustrated) {
+        ctx.strokeStyle = inkHex;
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(w * 0.58, 26, w * 0.3, 68);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.73, 86);
+        ctx.quadraticCurveTo(w * 0.7, 62, w * 0.75, 42);
+        ctx.stroke();
+        ctx.fillStyle = '#9e5334';
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.77, 46, 8, 5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+
+    const spreadW = 0.84;
+    const spreadD = 0.56;
+    const pagesGeo = this.geo(new THREE.BoxGeometry(spreadW, 0.055, spreadD, 16, 1, 1));
+    const pos = pagesGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const normX = Math.abs(vx) / (spreadW * 0.5);
+      const arch = Math.sin(normX * Math.PI) * 0.042;
+      const dip = -0.024 * Math.exp(-normX * normX * 26);
+      pos.setY(i, vy + arch + dip);
+    }
+    pagesGeo.computeVertexNormals();
+    const pagesMat = this.stdMat({ map: pageTex, roughness: 0.82 });
+    const pages = new THREE.Mesh(pagesGeo, pagesMat);
+    pages.position.set(0, 0.052, 0);
+    pages.castShadow = true;
+    pages.receiveShadow = true;
+
+    // Brass corner protectors
+    const cornerGeo = this.geo(new THREE.BoxGeometry(0.05, 0.032, 0.05));
+    for (const sx of [-0.44, 0.44]) {
+      for (const sz of [-0.28, 0.28]) {
+        const c = new THREE.Mesh(cornerGeo, brassMat);
+        c.position.set(sx, 0.022, sz);
+        book.add(c);
+      }
+    }
+
+    if (ribbonHex) {
+      const ribMat = this.stdMat({ color: ribbonHex, roughness: 0.58, side: THREE.DoubleSide });
+      const ribGeo = this.geo(
+        createTaperedTubeGeometry(
+          [
+            new THREE.Vector3(0.04, 0.075, -0.08),
+            new THREE.Vector3(0.11, 0.086, 0.16),
+            new THREE.Vector3(0.16, 0.052, 0.34),
+            new THREE.Vector3(0.19, 0.014, 0.45),
+          ],
+          0.016,
+          0.02,
+          12,
+          4,
+        ),
+      );
+      ribGeo.scale(1, 0.24, 1);
+      book.add(new THREE.Mesh(ribGeo, ribMat));
+    }
+
+    book.add(leftBoard, rightBoard, spine, pages);
+    this.group.add(book);
+    return book;
+  }
+
+  /**
+   * Adds a faceted glass inkwell with brass collar and either a sculpted feather quill
+   * or a turned cedar-and-brass dip pen nib.
+   */
+  public addInkwellAndQuill(
+    x: number,
+    y: number,
+    z: number,
+    rotY = 0,
+    scale = 1,
+    style: 'quill' | 'brass-nib' = 'quill',
+  ): THREE.Group {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    g.scale.setScalar(scale);
+
+    const glassMat = this.stdMat({
+      color: '#cfdce4',
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.82,
+    });
+    const inkMat = this.stdMat({ color: '#191d28', roughness: 0.14 });
+    const brassMat = this.stdMat({ color: '#c89b48', roughness: 0.26, metalness: 0.82 });
+
+    const bottle = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.06, 0.085, 0.12, 8)),
+      glassMat,
+    );
+    bottle.position.y = 0.06;
+    bottle.castShadow = true;
+
+    const inkCore = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.048, 0.065, 0.075, 8)),
+      inkMat,
+    );
+    inkCore.position.y = 0.042;
+
+    const neck = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(0.038, 0.044, 0.032, 12)),
+      brassMat,
+    );
+    neck.position.y = 0.132;
+    g.add(bottle, inkCore, neck);
+
+    if (style === 'quill') {
+      const shaftMat = this.stdMat({ color: '#efe9da', roughness: 0.55 });
+      const shaftPts = [
+        new THREE.Vector3(0, 0.09, 0),
+        new THREE.Vector3(0.05, 0.24, -0.03),
+        new THREE.Vector3(0.13, 0.42, -0.06),
+      ];
+      const shaft = new THREE.Mesh(
+        this.geo(createTaperedTubeGeometry(shaftPts, 0.008, 0.003, 12, 6)),
+        shaftMat,
+      );
+      shaft.castShadow = true;
+
+      const vaneShape = new THREE.Shape();
+      vaneShape.moveTo(0, 0);
+      vaneShape.quadraticCurveTo(0.055, 0.08, 0.038, 0.19);
+      vaneShape.lineTo(0, 0.24);
+      vaneShape.lineTo(-0.028, 0.16);
+      vaneShape.quadraticCurveTo(-0.035, 0.07, 0, 0);
+      const vaneGeo = this.geo(new THREE.ShapeGeometry(vaneShape, 6));
+      const vane = new THREE.Mesh(
+        vaneGeo,
+        this.stdMat({ color: '#f7f3ea', roughness: 0.68, side: THREE.DoubleSide }),
+      );
+      vane.position.set(0.04, 0.2, -0.024);
+      vane.rotation.set(0.14, 0.32, -0.28);
+      g.add(shaft, vane);
+    } else {
+      const holderMat = this.stdMat({ color: '#6b3b24', roughness: 0.52 });
+      const holder = new THREE.Mesh(
+        this.geo(
+          createTaperedTubeGeometry(
+            [new THREE.Vector3(-0.09, 0.02, 0.14), new THREE.Vector3(0.16, 0.035, 0.11)],
+            0.011,
+            0.006,
+            10,
+            8,
+          ),
+        ),
+        holderMat,
+      );
+      holder.castShadow = true;
+      const nibShape = new THREE.Shape();
+      nibShape.moveTo(0, 0);
+      nibShape.lineTo(-0.016, 0.018);
+      nibShape.lineTo(-0.004, 0.068);
+      nibShape.lineTo(0.004, 0.068);
+      nibShape.lineTo(0.016, 0.018);
+      nibShape.closePath();
+      const nibGeo = this.geo(
+        new THREE.ExtrudeGeometry(nibShape, { depth: 0.004, bevelEnabled: false }),
+      );
+      nibGeo.rotateX(Math.PI / 2);
+      nibGeo.rotateZ(Math.PI / 2);
+      const nib = new THREE.Mesh(nibGeo, brassMat);
+      nib.position.set(-0.088, 0.022, 0.14);
+      g.add(holder, nib);
+    }
+
+    this.group.add(g);
+    return g;
+  }
+
+  /**
+   * Adds a thrown terracotta/glazed ceramic vessel (pot, amphora, or jug) via LatheGeometry.
+   */
+  public addTerracottaVessel(
+    x: number,
+    floorY: number,
+    z: number,
+    scale = 1,
+    variant: 'pot' | 'amphora' | 'jug' = 'pot',
+    glazeHex = '#b85c3a',
+    trimHex = '#d9b589',
+  ): THREE.Group {
+    const g = new THREE.Group();
+    g.position.set(x, floorY, z);
+    g.scale.setScalar(scale);
+
+    const glazeTex = createCanvasTex(this, 128, 128, (ctx, w, h) => {
+      ctx.fillStyle = glazeHex;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = trimHex;
+      ctx.globalAlpha = 0.72;
+      ctx.fillRect(0, h * 0.24, w, h * 0.09);
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(0, h * 0.37, w, h * 0.04);
+      ctx.globalAlpha = 1;
+    });
+    const vesselMat = this.stdMat({
+      map: glazeTex,
+      roughness: variant === 'pot' ? 0.8 : 0.42,
+      metalness: 0.05,
+    });
+
+    const profile: THREE.Vector2[] =
+      variant === 'amphora'
+        ? [
+            new THREE.Vector2(0, 0),
+            new THREE.Vector2(0.14, 0),
+            new THREE.Vector2(0.24, 0.24),
+            new THREE.Vector2(0.26, 0.44),
+            new THREE.Vector2(0.1, 0.62),
+            new THREE.Vector2(0.12, 0.74),
+            new THREE.Vector2(0.15, 0.78),
+            new THREE.Vector2(0.09, 0.78),
+            new THREE.Vector2(0.08, 0.6),
+          ]
+        : variant === 'jug'
+          ? [
+              new THREE.Vector2(0, 0),
+              new THREE.Vector2(0.15, 0),
+              new THREE.Vector2(0.23, 0.2),
+              new THREE.Vector2(0.21, 0.38),
+              new THREE.Vector2(0.11, 0.52),
+              new THREE.Vector2(0.13, 0.62),
+              new THREE.Vector2(0.09, 0.62),
+            ]
+          : [
+              new THREE.Vector2(0, 0),
+              new THREE.Vector2(0.18, 0),
+              new THREE.Vector2(0.26, 0.32),
+              new THREE.Vector2(0.29, 0.36),
+              new THREE.Vector2(0.24, 0.36),
+              new THREE.Vector2(0.21, 0.28),
+              new THREE.Vector2(0, 0.28),
+            ];
+
+    const body = new THREE.Mesh(this.geo(new THREE.LatheGeometry(profile, 24)), vesselMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    if (variant === 'amphora' || variant === 'jug') {
+      const sides = variant === 'amphora' ? [-1, 1] : [1];
+      for (const s of sides) {
+        const handle = new THREE.Mesh(
+          this.geo(
+            createTaperedTubeGeometry(
+              [
+                new THREE.Vector3(s * 0.11, variant === 'amphora' ? 0.68 : 0.56, 0),
+                new THREE.Vector3(s * 0.29, variant === 'amphora' ? 0.62 : 0.52, 0),
+                new THREE.Vector3(s * 0.23, variant === 'amphora' ? 0.4 : 0.32, 0),
+              ],
+              0.022,
+              0.02,
+              12,
+              6,
+            ),
+          ),
+          vesselMat,
+        );
+        handle.castShadow = true;
+        g.add(handle);
+      }
+    } else {
+      const soil = new THREE.Mesh(
+        this.geo(new THREE.CylinderGeometry(0.22, 0.2, 0.04, 18)),
+        this.stdMat({ color: '#473324', roughness: 0.96 }),
+      );
+      soil.position.y = 0.29;
+      g.add(soil);
+    }
+
+    this.group.add(g);
+    return g;
+  }
+
+  /**
+   * Adds a detailed iron/brass storm lantern (either freestanding or hung from a curved post)
+   * with corner mullions, tiered cap, glass chamber, and flickering inner flame.
+   */
+  public addWeatherLantern(
+    x: number,
+    floorY: number,
+    z: number,
+    scale = 1,
+    options: WeatherLanternOptions = {},
+  ): THREE.Group {
+    const {
+      metalHex = '#2e3238',
+      flameHex = '#ffbe55',
+      lightIntensity = 0.72,
+      postHeight = 0,
+      rotY = 0,
+    } = options;
+
+    const root = new THREE.Group();
+    root.position.set(x, floorY, z);
+    root.rotation.y = rotY;
+    root.scale.setScalar(scale);
+
+    const metalMat = this.stdMat({ color: metalHex, roughness: 0.42, metalness: 0.68 });
+    const glassMat = this.stdMat({
+      color: '#fff4dc',
+      emissive: flameHex,
+      emissiveIntensity: 0.28,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.12,
+    });
+
+    const lantern = new THREE.Group();
+    const base = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.14, 0.17, 0.06, 6)), metalMat);
+    base.position.y = 0.03;
+    base.castShadow = true;
+
+    const glass = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.115, 0.105, 0.26, 6)), glassMat);
+    glass.position.y = 0.19;
+
+    const mullionGeo = this.geo(new THREE.CylinderGeometry(0.011, 0.011, 0.27, 6));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const m = new THREE.Mesh(mullionGeo, metalMat);
+      m.position.set(Math.cos(a) * 0.12, 0.19, Math.sin(a) * 0.12);
+      lantern.add(m);
+    }
+
+    const roof = new THREE.Mesh(this.geo(new THREE.ConeGeometry(0.175, 0.12, 6)), metalMat);
+    roof.position.y = 0.37;
+    roof.castShadow = true;
+    const cap = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.04, 0.055, 0.05, 8)), metalMat);
+    cap.position.y = 0.44;
+    const ring = new THREE.Mesh(this.geo(new THREE.TorusGeometry(0.032, 0.007, 6, 12)), metalMat);
+    ring.position.y = 0.485;
+
+    lantern.add(base, glass, roof, cap, ring);
+    this.addFlame(0, 0.12, 0, flameHex, lightIntensity, 0.85, lantern);
+
+    if (postHeight > 0) {
+      const plinth = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(0.13, 0.18, 0.12, 10)), metalMat);
+      plinth.position.y = 0.06;
+      const crook = new THREE.Mesh(
+        this.geo(
+          createTaperedTubeGeometry(
+            [
+              new THREE.Vector3(0, 0.1, 0),
+              new THREE.Vector3(0, postHeight * 0.78, 0),
+              new THREE.Vector3(0.08, postHeight, 0),
+              new THREE.Vector3(0.36, postHeight + 0.05, 0),
+              new THREE.Vector3(0.46, postHeight - 0.1, 0),
+            ],
+            0.042,
+            0.02,
+            20,
+            8,
+          ),
+        ),
+        metalMat,
+      );
+      crook.castShadow = true;
+      root.add(plinth, crook);
+      lantern.position.set(0.46, postHeight - 0.62, 0);
+      this.swayingObjects.push({ mesh: lantern, phase: x + z, amp: 0.045 });
+    }
+
+    root.add(lantern);
+    this.group.add(root);
+    return root;
   }
 
   public finalize(): SeasonalDiorama {

@@ -1,3 +1,4 @@
+import { buildAutumnMonthsDiorama } from './dioramas/autumnMonths';
 import { buildAutumnSpiritsDiorama } from './dioramas/autumnSpirits';
 import { DioramaBuilder, type SeasonalDiorama } from './dioramas/dioramaKit';
 import { buildEastAsianFestivalsDiorama } from './dioramas/eastAsianFestivals';
@@ -6,14 +7,17 @@ import { buildHearthAndSunDiorama } from './dioramas/hearthAndSun';
 import { buildMoonFestivalsDiorama } from './dioramas/moonFestivals';
 import { buildNewYearTransitionsDiorama } from './dioramas/newYearTransitions';
 import { buildSouthAsianFestivalsDiorama } from './dioramas/southAsianFestivals';
+import { buildSpringMonthsDiorama } from './dioramas/springMonths';
 import { buildSpringNatureDiorama } from './dioramas/springNature';
+import { buildSummerMonthsDiorama } from './dioramas/summerMonths';
 import { buildWinterHolidaysDiorama } from './dioramas/winterHolidays';
+import { buildWinterMonthsDiorama } from './dioramas/winterMonths';
 
 export type { SeasonalDiorama };
 
 type DioramaHandler = (builder: DioramaBuilder, atmosphereId: string, floorY: number) => boolean;
 
-const EVENT_DIORAMA_HANDLERS: DioramaHandler[] = [
+const DIORAMA_HANDLERS: DioramaHandler[] = [
   buildMoonFestivalsDiorama,
   buildEastAsianFestivalsDiorama,
   buildSpringNatureDiorama,
@@ -23,9 +27,13 @@ const EVENT_DIORAMA_HANDLERS: DioramaHandler[] = [
   buildWinterHolidaysDiorama,
   buildNewYearTransitionsDiorama,
   buildHanukkahDiorama,
+  buildWinterMonthsDiorama,
+  buildSpringMonthsDiorama,
+  buildSummerMonthsDiorama,
+  buildAutumnMonthsDiorama,
 ];
 
-function buildMonthlyBaselineDiorama(builder: DioramaBuilder, atmosphereId: string, floorY: number): void {
+function buildFallbackBaselineDiorama(builder: DioramaBuilder, atmosphereId: string, floorY: number): void {
   if (atmosphereId === 'month-12' || atmosphereId === 'month-01' || atmosphereId === 'month-02') {
     builder.addGroundStage(floorY, 'snow', '#dce4ec', '#eef4fa', '#c2d3e2', 11.5);
     builder.addHorizonRidge(floorY, '#cbd6e0', 18, 0.5, 1.6, 10);
@@ -49,9 +57,9 @@ function buildMonthlyBaselineDiorama(builder: DioramaBuilder, atmosphereId: stri
 
 export function buildSeasonalDiorama(atmosphereId: string, floorY: number): SeasonalDiorama {
   const builder = new DioramaBuilder();
-  const handled = EVENT_DIORAMA_HANDLERS.some((handler) => handler(builder, atmosphereId, floorY));
+  const handled = DIORAMA_HANDLERS.some((handler) => handler(builder, atmosphereId, floorY));
   if (!handled) {
-    buildMonthlyBaselineDiorama(builder, atmosphereId, floorY);
+    buildFallbackBaselineDiorama(builder, atmosphereId, floorY);
   }
   return builder.finalize();
 }
