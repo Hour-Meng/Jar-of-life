@@ -2138,8 +2138,9 @@ function addTanabataGardenAndBridge(builder: DioramaBuilder, floorY: number): vo
     const b = a + 1;
     const c = a + 2;
     const d = a + 3;
-    streamIdx.push(a, c, b);
-    streamIdx.push(b, c, d);
+    // Wind CCW viewed from +Y so stream normals point upward (+Y) and never backface-cull.
+    streamIdx.push(a, b, c);
+    streamIdx.push(b, d, c);
   }
 
   const streamGeo = builder.geo(new THREE.BufferGeometry());
@@ -2159,6 +2160,7 @@ function addTanabataGardenAndBridge(builder: DioramaBuilder, floorY: number): vo
     emissiveIntensity: 0.35,
   });
   const streamMesh = new THREE.Mesh(streamGeo, waterMat);
+  streamMesh.name = 'tanabata-celestial-stream';
   streamMesh.receiveShadow = true;
   builder.group.add(streamMesh);
 

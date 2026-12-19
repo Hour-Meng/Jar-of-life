@@ -1288,8 +1288,11 @@ function addRainPuddleRipplesAndCurbs(
   const discGeo = builder.geo(new THREE.CircleGeometry(1, 32));
   discGeo.rotateX(-Math.PI / 2);
   const disc = new THREE.Mesh(discGeo, ringMat);
+  disc.name = 'april-puddle-ripples';
   disc.position.set(x, floorY + 0.017, z);
   disc.scale.set(rx * 0.92, 1, rz * 0.92);
+  // Render raindrop ripples cleanly above puddle water (-4) and ground (-6), below rain (0) & glass (3..5).
+  disc.renderOrder = -3;
   builder.group.add(disc);
 
   // Mossy terracotta edge curb blocks framing half of the puddle perimeter
@@ -1525,6 +1528,7 @@ function addTerracottaPergolaAndRainChain(
   const basinWaterMat = builder.mat(
     new THREE.ShaderMaterial({
       transparent: true,
+      depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
         uColor: { value: new THREE.Color('#6f96a3') },
@@ -1555,7 +1559,9 @@ function addTerracottaPergolaAndRainChain(
   const waterDiscGeo = builder.geo(new THREE.CircleGeometry(0.37, 24));
   waterDiscGeo.rotateX(-Math.PI / 2);
   const waterDisc = new THREE.Mesh(waterDiscGeo, basinWaterMat);
+  waterDisc.name = 'april-catch-basin-water';
   waterDisc.position.y = 0.35;
+  waterDisc.renderOrder = -4;
 
   basinGroup.add(basin, waterDisc);
   pergola.add(basinGroup);
@@ -2152,6 +2158,7 @@ function addCarvedBirdbathWithSongbird(
   const waterMat = builder.mat(
     new THREE.ShaderMaterial({
       transparent: true,
+      depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
         uColor: { value: new THREE.Color('#77a6b2') },
@@ -2182,7 +2189,9 @@ function addCarvedBirdbathWithSongbird(
   const waterGeo = builder.geo(new THREE.CircleGeometry(0.4, 28));
   waterGeo.rotateX(-Math.PI / 2);
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+  waterMesh.name = 'may-birdbath-water';
   waterMesh.position.y = 0.845;
+  waterMesh.renderOrder = -4;
   bath.add(waterMesh);
 
   // Tiny moss patches near pedestal foot

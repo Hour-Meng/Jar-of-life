@@ -1393,7 +1393,8 @@ function addDryPebbleCreekAndFootbridge(builder: DioramaBuilder, floorY: number)
   }
   for (let i = 0; i < samples; i++) {
     const a = i * 2;
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    // Wind CCW viewed from +Y so creek bed normals point upward (+Y) and never backface-cull.
+    indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
   }
 
   const creekGeo = builder.geo(new THREE.BufferGeometry());
@@ -1433,6 +1434,7 @@ function addDryPebbleCreekAndFootbridge(builder: DioramaBuilder, floorY: number)
     creekGeo,
     builder.stdMat({ map: gravelTex, roughness: 0.92 }),
   );
+  creekMesh.name = 'october-pebble-creek';
   creekMesh.receiveShadow = true;
   builder.group.add(creekMesh);
 

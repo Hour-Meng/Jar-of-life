@@ -425,6 +425,7 @@ function addHanamiBridgeAndPond(
     metalness: 0.32,
   });
   const pond = new THREE.Mesh(pondGeo, pondMat);
+  pond.name = 'hanami-reflection-pond';
   pond.position.y = 0.012;
   pond.scale.set(0.95, 1, 1.35);
   pond.receiveShadow = true;

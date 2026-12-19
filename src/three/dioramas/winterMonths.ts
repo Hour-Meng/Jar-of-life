@@ -1309,10 +1309,12 @@ function addFrozenPondDetails(builder: DioramaBuilder, floorY: number): void {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const angle = Math.atan2(z2 - z1, x2 - x1);
     const crack = new THREE.Mesh(builder.geo(new THREE.PlaneGeometry(len, 0.014)), crackMat);
+    crack.name = 'january-pond-ice-cracks';
     crack.rotation.x = -Math.PI / 2;
     crack.rotation.z = -angle;
     crack.position.set(pondX + (x1 + x2) * 0.5, floorY + 0.016, pondZ + (z1 + z2) * 0.5);
-    crack.renderOrder = 2;
+    // Keep fracture hairlines above frozen pond water (-4) and ground (-6), below snow particles (0) & glass (3..5).
+    crack.renderOrder = -3;
     builder.group.add(crack);
   }
 

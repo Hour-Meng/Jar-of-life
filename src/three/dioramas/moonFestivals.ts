@@ -450,8 +450,11 @@ function addPondMoonShimmer(
 
   builder.shaderMaterials.push(shaderMat);
   const mesh = new THREE.Mesh(geo, shaderMat);
+  mesh.name = 'mid-autumn-moon-shimmer';
   mesh.position.set(x, y, z);
   mesh.rotation.y = -0.22;
+  // Render shimmer above the water ground stage (-6) and below lotus flames/particles (0) & glass (3..5).
+  mesh.renderOrder = -3;
   builder.group.add(mesh);
 }
 

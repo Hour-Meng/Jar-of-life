@@ -1422,7 +1422,9 @@ function getJulyBayShoreRadius(theta: number): number {
   const norm = (theta - Math.PI) / Math.PI;
   const wave = 0.28 * Math.sin(norm * Math.PI * 3.1 + 0.4) + 0.14 * Math.cos(norm * Math.PI * 5.2);
   const belly = 0.65 * Math.sin(norm * Math.PI);
-  return 2.68 + belly + wave;
+  const tipDist = Math.max(0, 0.12 - Math.min(norm, 1 - norm)) / 0.12;
+  const headland = 1.8 * tipDist * tipDist;
+  return 2.68 + belly + wave + headland;
 }
 
 function buildJulyBackdropAndBay(builder: DioramaBuilder, floorY: number): void {
@@ -1651,19 +1653,22 @@ function buildJulyBackdropAndBay(builder: DioramaBuilder, floorY: number): void 
 
         void main() {
           float v = vUv.y;
-          vec3 col = mix(uShallow, uDeep, smoothstep(0.05, 0.42, v));
+          float uDist = min(vUv.x, 1.0 - vUv.x);
+          float uEdge = smoothstep(0.0, 0.08, uDist);
+          float coast = min(v, uDist * 6.0);
+          vec3 col = mix(uShallow, uDeep, smoothstep(0.05, 0.42, coast));
 
-          float swell = sin(v * 64.0 + uTime * 2.2 + sin(vUv.x * 18.0) * 1.4) * 0.5 + 0.5;
-          float shoreFoam = smoothstep(0.06, 0.0, v) * (0.45 + 0.55 * swell);
-          float surfLine = smoothstep(0.78, 0.98, swell) * smoothstep(0.18, 0.01, v) * 0.55;
+          float swell = sin(coast * 64.0 + uTime * 2.2 + sin(vUv.x * 18.0) * 1.4) * 0.5 + 0.5;
+          float shoreFoam = smoothstep(0.06, 0.0, coast) * (0.45 + 0.55 * swell);
+          float surfLine = smoothstep(0.78, 0.98, swell) * smoothstep(0.18, 0.01, coast) * 0.55;
           col = mix(col, uFoam, clamp(shoreFoam + surfLine, 0.0, 0.92));
 
           float w1 = sin(vWorldPos.x * 3.1 + vWorldPos.z * 2.4 + uTime * 1.9) * 0.5 + 0.5;
           float w2 = sin(vWorldPos.x * -2.2 + vWorldPos.z * 4.2 - uTime * 1.5) * 0.5 + 0.5;
-          float glint = smoothstep(0.78, 0.98, w1 * 0.55 + w2 * 0.45) * smoothstep(0.08, 0.35, v);
+          float glint = smoothstep(0.78, 0.98, w1 * 0.55 + w2 * 0.45) * smoothstep(0.08, 0.35, coast);
           col = mix(col, uFoam, glint * 0.38);
 
-          float alpha = smoothstep(0.0, 0.035, v) * smoothstep(1.0, 0.78, v) * 0.92;
+          float alpha = smoothstep(0.0, 0.035, v) * smoothstep(1.0, 0.78, v) * uEdge * 0.92;
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -1672,6 +1677,9 @@ function buildJulyBackdropAndBay(builder: DioramaBuilder, floorY: number): void 
   builder.shaderMaterials.push(bayShader);
 
   const bayMesh = new THREE.Mesh(bayGeo, bayShader);
+  bayMesh.name = 'july-bay-water';
+  // Draw ocean cove after sand ground stage (-6) and before particles (0) & glass jar (3..5).
+  bayMesh.renderOrder = -4;
   builder.group.add(bayMesh);
 
   // Smooth shoreline pebbles lining the curved cove beach edge

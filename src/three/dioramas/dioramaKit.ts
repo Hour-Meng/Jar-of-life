@@ -864,8 +864,12 @@ export class DioramaBuilder {
     });
 
     const mesh = new THREE.Mesh(groundGeo, groundMat);
+    mesh.name = 'diorama-ground-stage';
     mesh.position.y = floorY + 0.004;
     mesh.receiveShadow = true;
+    // Render base ground stage before all transparent water pools, ripples, decals,
+    // particles, and glass so reversePainterSortStable never paints ground over water.
+    mesh.renderOrder = -6;
     this.group.add(mesh);
     return mesh;
   }
@@ -2455,7 +2459,11 @@ export class DioramaBuilder {
     this.shaderMaterials.push(waterMat);
 
     const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.name = 'diorama-water-pool';
     waterMesh.position.y = 0.012;
+    // Always draw water after the ground stage (-6) and before water overlays (-3),
+    // scene particles (0), and the transparent glass jar (3..5) from any orbit angle.
+    waterMesh.renderOrder = -4;
     poolGroup.add(waterMesh);
 
     if (rimStoneHex && rimCount > 0) {
