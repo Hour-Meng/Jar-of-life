@@ -1,13 +1,14 @@
+import { memo, useMemo } from 'react';
 import { Calendar, Clock, Globe, RotateCcw, Sparkles } from 'lucide-react';
 import { MONTHLY_BASELINES, WORLD_EVENTS } from '../calendar/worldEvents';
-import type { ClockState, SeasonAtmosphere } from '../types/jar';
+import type { SeasonAtmosphere } from '../types/jar';
 import { EventCardArtwork } from './EventCardArtwork';
 import { NativeDialog } from './NativeDialog';
 
 interface SeasonsDialogProps {
   open: boolean;
   onClose: () => void;
-  clock: ClockState;
+  year: number;
   activeAtmosphere: SeasonAtmosphere;
   previewEventId: string | null;
   simulatedDateTime: string | null;
@@ -15,30 +16,33 @@ interface SeasonsDialogProps {
   onSimulateDateTime: (isoLocal: string | null) => void;
 }
 
-export function SeasonsDialog({
+export const SeasonsDialog = memo(function SeasonsDialog({
   open,
   onClose,
-  clock,
+  year,
   activeAtmosphere,
   previewEventId,
   simulatedDateTime,
   onSelectPreviewEvent,
   onSimulateDateTime,
 }: SeasonsDialogProps) {
-  const simPresets = [
-    {
-      label: 'Oct 29 · Halloween Eve',
-      value: `${clock.year}-10-29T20:30:00`,
-    },
-    {
-      label: 'Feb 17 · Lunar New Year',
-      value: '2026-02-17T19:00:00',
-    },
-    {
-      label: 'Apr 2 · Cherry Blossom',
-      value: `${clock.year}-04-02T09:15:00`,
-    },
-  ];
+  const simPresets = useMemo(
+    () => [
+      {
+        label: 'Oct 29 · Halloween Eve',
+        value: `${year}-10-29T20:30:00`,
+      },
+      {
+        label: 'Feb 17 · Lunar New Year',
+        value: '2026-02-17T19:00:00',
+      },
+      {
+        label: 'Apr 2 · Cherry Blossom',
+        value: `${year}-04-02T09:15:00`,
+      },
+    ],
+    [year],
+  );
 
   return (
     <NativeDialog
@@ -168,4 +172,4 @@ export function SeasonsDialog({
       </div>
     </NativeDialog>
   );
-}
+});

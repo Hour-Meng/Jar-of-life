@@ -328,6 +328,24 @@ export function App() {
     [activeYear, handleUpdateSettings],
   );
 
+  const handleCloseSeasons = useCallback(() => {
+    setActiveModal((curr) => (curr === 'seasons' ? null : curr));
+  }, []);
+
+  const handleSelectPreviewEvent = useCallback(
+    (eventId: string | null) => {
+      void handleUpdateSettings((prev) => ({ ...prev, previewEventId: eventId }));
+    },
+    [handleUpdateSettings],
+  );
+
+  const handleSelectSimulatedDateTime = useCallback(
+    (iso: string | null) => {
+      void handleSimulateDateTime(iso);
+    },
+    [handleSimulateDateTime],
+  );
+
   const navItems = [
     { id: 'chronicle' as const, label: 'Chronicle', icon: BookOpen },
     { id: 'seasons' as const, label: 'Seasons', icon: Globe },
@@ -542,15 +560,13 @@ export function App() {
 
       <SeasonsDialog
         open={activeModal === 'seasons'}
-        onClose={() => setActiveModal(null)}
-        clock={clock}
+        onClose={handleCloseSeasons}
+        year={clock.year}
         activeAtmosphere={activeAtmosphere}
         previewEventId={settings.previewEventId}
         simulatedDateTime={settings.simulatedDateTime}
-        onSelectPreviewEvent={(eventId) =>
-          void handleUpdateSettings((prev) => ({ ...prev, previewEventId: eventId }))
-        }
-        onSimulateDateTime={(iso) => void handleSimulateDateTime(iso)}
+        onSelectPreviewEvent={handleSelectPreviewEvent}
+        onSimulateDateTime={handleSelectSimulatedDateTime}
       />
 
       <WrappedTheaterDialog

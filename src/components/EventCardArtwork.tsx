@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import type { SeasonAtmosphere } from '../types/jar';
 
 interface EventCardArtworkProps {
@@ -10,7 +10,9 @@ interface EventCardArtworkProps {
  * Uses each event's authentic sky, horizon, and particle palette with unique SVG
  * gradient IDs so all 17 plates coexist safely in the DOM.
  */
-export function EventCardArtwork({ atmosphere }: EventCardArtworkProps) {
+export const EventCardArtwork = memo(function EventCardArtwork({
+  atmosphere,
+}: EventCardArtworkProps) {
   const uid = useId().replace(/:/g, '');
   const { id, scene } = atmosphere;
   const skyGradId = `${uid}-sky`;
@@ -46,7 +48,7 @@ export function EventCardArtwork({ atmosphere }: EventCardArtworkProps) {
       {renderEventScene(id, scene, accentGradId)}
     </svg>
   );
-}
+});
 
 function renderEventScene(
   id: string,
